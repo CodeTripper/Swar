@@ -51,6 +51,11 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .top h1:not(.sr){flex:1}
 .lname{flex:1;min-width:0;font-size:18px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ver{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 4px;color:var(--muted);font-size:14px;flex:none}
+.vdot{width:11px;height:11px;border-radius:50%;background:var(--muted);opacity:.5}
+.vdot.ok{background:#16a34a;opacity:1}
+.vdot.new{background:#f59e0b;opacity:1}
+.lname .n{font-weight:400;color:var(--muted);font-size:15px;margin-left:8px}
 .chips{padding-top:2px!important}
 .top h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;
@@ -188,6 +193,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
   <div class="top-row">
     <span class="vicon" id="viewIcon" aria-hidden="true"></span>
     <h1 id="viewTitle" class="sr">Recordings</h1>
+    <button class="ver" id="viewVer" hidden><span class="vdot" id="viewDot"></span><span id="viewVerT"></span></button>
     <input type="search" id="recQ" placeholder="Search recordings" autocomplete="off" aria-label="Search recordings">
     <input type="search" id="songQ" placeholder="Search lists and songs" autocomplete="off" aria-label="Search songs" hidden>
     <button class="btn primary" id="addBtn">+ Add</button>
@@ -292,12 +298,16 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 /* ───────── Constants & helpers ───────── */
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v2';   /* bump this with each release */
+const APP_VERSION = 'v7';   /* bump this with each release; the update check compares this line */
+const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
+const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
 const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>',
   starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/></svg>'
 };
 const $ = (s) => document.querySelector(s);
@@ -421,9 +431,9 @@ const DB = {
 
 /* ───────── State ───────── */
 const S = {
-  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new' }, audioIds: new Set(),
+  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new' }, listSort: 'new', audioIds: new Set(),
   tab: 'recs', recQ: '', recTags: new Set(), recStar: false, recLimit: 100, songQ: '', songView: 'home', songListId: null, openSong: null,
-  cur: null, backupFile: null, backupNote: '', linkReport: null
+  cur: null, update: { status: 'idle' }, backupFile: null, backupNote: '', linkReport: null
 };
 const liveRecs = () => S.recs.filter((r) => !r.deleted);
 const liveSongs = () => S.songs.filter((s) => !s.deleted);
@@ -520,6 +530,7 @@ async function loadAll() {
   S.tags = Array.isArray(tg) ? tg.map(str) : [...PRESET_TAGS, ...((await DB.get('meta', 'customTags')) || []).map(str)];
   const st = (await DB.get('meta', 'settings')) || {};
   S.settings = { theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'system', autoplay: st.autoplay !== false, listSort: st.listSort === 'az' ? 'az' : 'new' };
+  S.listSort = S.settings.listSort;   /* the Songs screen starts from the default each time the app opens */
   applyTheme();
   /* finish deletions that were pending when the app was last closed */
   for (const r of S.recs.filter((x) => x.deleted)) await purgeRec(r.id);
@@ -1030,7 +1041,8 @@ function songsShown() {
   const live = liveSongs();
   const l = S.songView === 'list' && S.songListId && listById(S.songListId);
   let arr = l ? l.songIds.map((id) => live.find((s) => s.id === id)).filter(Boolean)
-    : live.slice().sort((a, b) => (S.settings.listSort === 'az' ? a.title.localeCompare(b.title) : b.created - a.created || a.title.localeCompare(b.title)));
+    : (S.songView === 'list' && S.songListId === UNLISTED ? live.filter((s) => !listsOf(s.id).length) : live.slice())
+      .sort((a, b) => (S.listSort === 'az' ? a.title.localeCompare(b.title) : b.created - a.created || a.title.localeCompare(b.title)));
   const q = S.songQ.trim().toLowerCase();
   if (q) {
     const words = q.split(/\s+/);
@@ -1051,14 +1063,18 @@ function syncHeader() {
   $('#viewIcon').innerHTML = tabBtn ? tabBtn.outerHTML : '';
   $('#viewTitle').classList.toggle('sr', t !== 'settings');
   $('#recQ').hidden = t !== 'recs'; $('#songQ').hidden = t !== 'songs';
-  $('#viewTitle').textContent = t === 'recs' ? 'Recordings' : t === 'settings' ? 'Settings' : S.songView === 'home' ? 'Songs' : l ? l.name : 'All songs';
+  $('#viewVer').hidden = t !== 'settings'; const us = S.update.status;
+  $('#viewVerT').textContent = APP_VERSION;
+  $('#viewDot').className = 'vdot' + (us === 'latest' ? ' ok' : us === 'available' ? ' new' : '');
+  $('#viewVer').setAttribute('aria-label', `Version ${APP_VERSION}. ` + (us === 'latest' ? 'Up to date.' : us === 'available' ? 'Update available.' : 'Update status not checked.') + ' Go to app version.');
+  $('#viewTitle').textContent = t === 'recs' ? 'Recordings' : t === 'settings' ? 'Settings' : S.songView === 'home' ? 'Songs' : l ? l.name : S.songListId === UNLISTED ? UNLISTED_NAME : 'All songs';
   $('#addBtn').hidden = t === 'settings';
   $('#addBtn').textContent = t === 'songs' && S.songView === 'home' ? '+ List' : '+ Add';
 }
 function openList(id) { S.songView = 'list'; S.songListId = id; S.openSong = null; S.songQ = ''; $('#songQ').value = ''; renderSongs(); window.scrollTo(0, 0); }
 function goLists() { S.songView = 'home'; S.songListId = null; S.openSong = null; S.songQ = ''; $('#songQ').value = ''; renderSongs(); window.scrollTo(0, 0); }
 function renderSongs() {
-  if (S.songView === 'list' && S.songListId && !listById(S.songListId)) { S.songView = 'home'; S.songListId = null; }
+  if (S.songView === 'list' && S.songListId && S.songListId !== UNLISTED && !listById(S.songListId)) { S.songView = 'home'; S.songListId = null; }
   const home = S.songView === 'home';
   const live = liveSongs(), liveIds = new Set(live.map((s) => s.id));
   const l = !home && S.songListId && listById(S.songListId);
@@ -1066,45 +1082,50 @@ function renderSongs() {
   syncHeader();
   $('#songQ').placeholder = home ? 'Search lists and songs' : 'Search in this list';
   $('#songBar').hidden = home;
-  if (!home) setKids($('#songBar'),
-    el('button', { class: 'btn small', text: '‹', 'aria-label': 'Back to lists', style: 'font-size:20px;padding:0 14px', onclick: goLists }),
-    el('h2', { class: 'lname', text: l ? l.name : 'All songs' }),
-    l ? el('button', { class: 'btn small', text: 'Rename', onclick: () => openListName(l) }) : null,
-    l ? el('button', { class: 'btn small danger', text: 'Delete', 'aria-label': 'Delete list', onclick: () => deleteList(l) }) : null);
   $('#songHome').hidden = !home;
   if (home) {
-    const az = S.settings.listSort === 'az';
+    const az = S.listSort === 'az';
+    const nLoose = live.filter((s) => !listsOf(s.id).length).length;
     const lists = S.lists.map((x, i) => ({ x, i })).filter((o) => !q || o.x.name.toLowerCase().includes(q))
       .sort((a, b) => (b.x.star ? 1 : 0) - (a.x.star ? 1 : 0) || (az ? a.x.name.localeCompare(b.x.name) : b.i - a.i)).map((o) => o.x);
-    const row = (x, name, n) => el('div', { class: 'row lrow' },
+    const row = (x, name, n, id) => el('div', { class: 'row lrow' },
       x ? starBtn(x.star, name, () => { x.star = !x.star; saveLists().catch((e) => toast(errMsg(e))); renderSongs(); }) : el('span', { class: 'star', 'aria-hidden': 'true' }),
-      el('button', { class: 'tap', onclick: () => openList(x ? x.id : null) }, el('h3', { text: name }), el('span', { class: 'muted', text: n + '  ›' })));
+      el('button', { class: 'tap', onclick: () => openList(x ? x.id : id || null) }, el('h3', { text: name }), el('span', { class: 'muted', text: n + '  ›' })));
     const sortSeg = el('div', { class: 'seg', style: 'flex:none;width:190px' }, [['new', 'Newest'], ['az', 'A–Z']].map(([v, label]) => el('button', {
-      class: v === S.settings.listSort ? 'on' : '', 'aria-pressed': v === S.settings.listSort ? 'true' : 'false', text: label,
-      onclick: () => { S.settings.listSort = v; saveSettings().catch(() => {}); renderSongs(); } })));
+      class: v === S.listSort ? 'on' : '', 'aria-pressed': v === S.listSort ? 'true' : 'false', text: label,
+      onclick: () => { S.listSort = v; renderSongs(); } })));
     setKids($('#songHome'),
       el('div', { class: 'count', style: 'margin:8px 0' }, el('span', { text: `${S.lists.length} list${S.lists.length === 1 ? '' : 's'}` }), sortSeg),
       el('div', { class: 'list' },
         !q ? row(null, 'All songs', live.length) : null,
+        nLoose && (!q || UNLISTED_NAME.toLowerCase().includes(q)) ? row(null, UNLISTED_NAME, nLoose, UNLISTED) : null,
         lists.map((x) => row(x, x.name, x.songIds.filter((id) => liveIds.has(id)).length))));
     if (!q) { $('#songCount').hidden = true; $('#songList').replaceChildren(); return; }
   }
-  $('#songCount').hidden = false;
+  $('#songCount').hidden = !home;
 
+  const unl = !home && S.songListId === UNLISTED, name = l ? l.name : unl ? UNLISTED_NAME : 'All songs';
   const shown = songsShown();
   const canDrag = !!l && !q && shown.length > 1;
-  setKids($('#songCount'), 
-    el('span', { text: home ? `${shown.length} matching song${shown.length === 1 ? '' : 's'}`
-      : `${shown.length} song${shown.length === 1 ? '' : 's'}` + (canDrag ? ' · drag ≡ to reorder' : '') }),
-    shown.length ? el('button', { class: 'btn small', text: l ? 'Share playlist' : 'Share list', onclick: () => {
-      const head = `*${l ? l.name : 'Songs'}* — ${shown.length} song${shown.length === 1 ? '' : 's'}`;
-      waShare(head + '\n' + shown.map((s, i) => `${i + 1}. ${s.title}${s.artist ? ' — ' + s.artist : ''}`).join('\n'));
-    } }) : null);
+  const share = () => {
+    const head = `*${home ? 'Songs' : name}* — ${shown.length} song${shown.length === 1 ? '' : 's'}`;
+    waShare(head + '\n' + shown.map((s, i) => `${i + 1}. ${s.title}${s.artist ? ' — ' + s.artist : ''}`).join('\n'));
+  };
+  if (home) {
+    setKids($('#songCount'),
+      el('span', { text: `${shown.length} matching song${shown.length === 1 ? '' : 's'}` }),
+      shown.length ? el('button', { class: 'btn small', text: 'Share list', onclick: share }) : null);
+  } else {
+    setKids($('#songBar'),
+      el('button', { class: 'btn small', text: '‹', 'aria-label': 'Back to lists', style: 'font-size:20px;padding:0 14px', onclick: goLists }),
+      el('h2', { class: 'lname' }, name, el('span', { class: 'n', text: shown.length, 'aria-label': shown.length + ' songs' })),
+      el('button', { class: 'btn small', html: ICON.menu, 'aria-label': 'List options', style: 'padding:0 11px', onclick: () => openListMenu(l, name, shown.length, share) }));
+  }
   const box = $('#songList');
   box.classList.toggle('single', !!l);
   if (!shown.length) {
     box.replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1',
-      text: q ? 'No songs match this search.' : l ? 'This list is empty. Tap “+ Add”, or edit an existing song and tick this list.' : 'No songs yet. Tap “+ Add”.' }));
+      text: q ? 'No songs match this search.' : l ? 'This list is empty. Tap “+ Add”, or edit an existing song and tick this list.' : unl ? 'Every song is in a list.' : 'No songs yet. Tap “+ Add”.' }));
     return;
   }
   box.replaceChildren(...shown.map((s, i) => {
@@ -1117,14 +1138,15 @@ function renderSongs() {
       detail = el('div', { class: 'detail' },
         url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: /youtu\.?be/i.test(url) ? 'Open on YouTube' : /spotify/i.test(url) ? 'Open on Spotify' : url }) : null,
         ta,
-        el('div', { class: 'btnrow' },
+        el('div', { class: 'row3' },
           el('button', { class: 'btn small', text: 'Edit', onclick: () => openSongForm(s) }),
           el('button', { class: 'btn small', text: 'Share', onclick: () => waShare(songText(s)) }),
-          l ? el('button', { class: 'btn small', text: 'Remove from ' + l.name, onclick: () => removeFromList(l, s) }) : null,
-          el('button', { class: 'btn small danger', text: 'Delete', onclick: () => deleteSong(s.id) })));
+          /* inside a playlist, Delete only takes the song out of that playlist; in All songs it deletes the song */
+          el('button', { class: 'btn small danger', text: 'Delete', 'aria-label': l ? 'Remove from ' + l.name : 'Delete song',
+            onclick: () => (l ? removeFromList(l, s) : deleteSong(s.id)) })));
     }
     return el('div', { class: 'row', 'data-id': s.id },
-      canDrag ? el('div', { class: 'handle', 'aria-hidden': 'true', text: '≡' }) : null,
+      canDrag ? el('div', { class: 'handle', 'aria-hidden': 'true', html: ICON.grip }) : null,
       l ? el('div', { class: 'num', text: (i + 1) + '.' }) : null,
       el('div', { class: 'body' },
         el('button', { class: 'tap', 'aria-expanded': open ? 'true' : 'false', onclick: () => { S.openSong = open ? null : s.id; renderSongs(); } },
@@ -1139,7 +1161,7 @@ function removeFromList(l, s) {
   const before = l.songIds.slice();
   l.songIds = l.songIds.filter((id) => id !== s.id);
   saveLists().catch(() => {}); renderSongs();
-  toast(`Removed from ${l.name}`, { action: 'Undo', onAction: () => { l.songIds = before; saveLists().catch(() => {}); renderSongs(); } });
+  toast(`Removed from ${l.name}.` + (listsOf(s.id).length ? '' : ` Now under ${UNLISTED_NAME}.`), { action: 'Undo', onAction: () => { l.songIds = before; saveLists().catch(() => {}); renderSongs(); } });
 }
 function deleteSong(id) {
   const s = S.songs.find((x) => x.id === id); if (!s) return;
@@ -1213,6 +1235,20 @@ function openListName(list) {
     el('div', { style: 'margin-top:16px' }, el('button', { class: 'btn primary block', text: list ? 'Save' : 'Create list', onclick: save }))));
   setTimeout(() => input.focus(), 50);
 }
+function openListMenu(l, name, count, share) {
+  const item = (text, fn, cls, off) => el('button', { class: 'btn block' + (cls || ''), text, disabled: !!off, onclick: fn });
+  openSheet(name, el('div', { style: 'display:grid;gap:10px;margin-top:8px' },
+    item(l ? 'Share playlist' : 'Share list', () => { closeSheet(true); share(); }, '', !count),
+    l ? item('Rename', () => openListName(l)) : null,
+    l ? item('Delete list', () => confirmDeleteList(l), ' danger') : null));
+}
+function confirmDeleteList(l) {
+  const n = l.songIds.filter((id) => liveSongs().some((s) => s.id === id)).length;
+  openSheet('Delete this list?', el('div', {},
+    el('p', { style: 'margin:6px 0 16px', text: `“${l.name}” will be removed.` + (n ? ` Its ${n} song${n === 1 ? ' stays' : 's stay'} under All songs.` : '') }),
+    el('button', { class: 'btn block danger', text: 'Delete list', onclick: () => { closeSheet(true); deleteList(l); } }),
+    el('button', { class: 'btn block', style: 'margin-top:10px', text: 'Cancel', onclick: () => closeSheet() })));
+}
 function deleteList(l) {
   const idx = S.lists.indexOf(l); if (idx < 0) return;
   S.lists.splice(idx, 1); saveLists().catch(() => {});
@@ -1265,7 +1301,7 @@ function openSongForm(song) {
   const raga = f(song && song.raga), url = f(song && song.url, 'https://…', 'url');
   year.inputMode = 'numeric'; url.inputMode = 'url'; url.autocapitalize = 'off';
   const notes = el('textarea', { value: song ? song.notes : '', placeholder: 'Practice or performance notes' });
-  const inLists = new Set(song ? listsOf(song.id).map((l) => l.id) : S.songView === 'list' && S.songListId ? [S.songListId] : []);
+  const inLists = new Set(song ? listsOf(song.id).map((l) => l.id) : S.songView === 'list' && S.songListId && S.songListId !== UNLISTED ? [S.songListId] : []);
   const listBox = el('div', { class: 'chips wrap' });
   const drawLists = () => listBox.replaceChildren(...S.lists.map((l) => el('button', { type: 'button', class: 'chip' + (inLists.has(l.id) ? ' on' : ''),
     'aria-pressed': inLists.has(l.id) ? 'true' : 'false', text: l.name, onclick: () => { inLists.has(l.id) ? inLists.delete(l.id) : inLists.add(l.id); drawLists(); } })));
@@ -1436,15 +1472,15 @@ function renderSettings() {
   if (S.tab !== 'settings') return;
   const recs = liveRecs(), missing = recs.filter((r) => !S.audioIds.has(r.id));
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-  const kids = [];
+  const gen = [], rec = [], song = [];
   const seg = (opts, cur, pick) => el('div', { class: 'seg' }, opts.map(([v, label]) => el('button', {
     class: v === cur ? 'on' : '', 'aria-pressed': v === cur ? 'true' : 'false', text: label,
     onclick: () => { pick(v); saveSettings().catch((e) => toast(errMsg(e))); renderSettings(); } })));
-  kids.push(el('div', { class: 'card', style: 'margin-top:0' },
+  gen.push(el('div', { class: 'card' },
     el('h3', { text: 'Appearance' }),
     el('p', { text: 'System follows the light or dark setting of this device.' }),
     seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.theme, (v) => { S.settings.theme = v; applyTheme(); })));
-  kids.push(el('div', { class: 'card' },
+  rec.push(el('div', { class: 'card' },
     el('h3', { text: 'Start playing when a recording is opened' }),
     el('p', { text: 'Off opens the recording paused at the place you stopped.' }),
     seg([[true, 'On'], [false, 'Off']], S.settings.autoplay, (v) => { S.settings.autoplay = v; })));
@@ -1453,7 +1489,7 @@ function renderSettings() {
   for (const r of recs) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
   const tagIn = el('input', { type: 'text', placeholder: 'New tag, e.g. teacher’s name', autocomplete: 'off', enterKeyHint: 'done' });
   tagIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagIn.value); } });
-  kids.push(el('div', { class: 'card' },
+  rec.push(el('div', { class: 'card' },
     el('h3', { text: 'Tags' }),
     el('div', { style: 'display:flex;gap:8px;margin:8px 0 10px' }, tagIn, el('button', { class: 'btn primary', text: 'Add', onclick: () => addTag(tagIn.value) })),
     allTags().map((t) => el('div', { class: 'trow' },
@@ -1461,13 +1497,16 @@ function renderSettings() {
       el('button', { class: 'btn small', text: 'Rename', 'aria-label': 'Rename tag ' + t, onclick: () => openTagName(t) }),
       el('button', { class: 'btn small danger', text: 'Delete', 'aria-label': 'Delete tag ' + t, onclick: () => deleteTag(t) })))));
 
-  kids.push(el('h2', { class: 'sec', text: 'Backup and devices' }));
-  if (!standalone) kids.push(el('div', { class: 'banner', text: 'Add Swar to your Home Screen (Share → Add to Home Screen) and use it from there. Safari can clear the storage of sites that are only opened in a browser tab.' }));
-  kids.push(el('div', { class: 'card' },
+  song.push(el('div', { class: 'card' },
+    el('h3', { text: 'Default sorting' }),
+    el('p', { text: 'How lists and “All songs” are ordered when the app opens. The switch on the Songs screen changes it only until the app is closed. Starred lists always stay on top.' }),
+    seg([['new', 'Newest first'], ['az', 'Alphabetical']], S.settings.listSort, (v) => { S.settings.listSort = v; S.listSort = v; renderSongs(); })));
+  if (!standalone) gen.push(el('div', { class: 'banner', text: 'Add Swar to your Home Screen (Share → Add to Home Screen) and use it from there. Safari can clear the storage of sites that are only opened in a browser tab.' }));
+  gen.push(el('div', { class: 'card' },
     el('h3', { text: 'This device' }),
     el('p', { text: `${recs.length} recordings, ${liveSongs().length} songs, ${S.lists.length} playlists. ${storageLine}` })));
 
-  kids.push(el('div', { class: 'card' },
+  gen.push(el('div', { class: 'card' },
     el('h3', { text: '1 · Export backup' }),
     el('p', { text: 'A small file with every title, tag, note, loop point, song and playlist. Audio you imported is not inside it — keep those originals in one iCloud Drive folder. Clips recorded inside the app are included.' }),
     S.backupFile
@@ -1478,12 +1517,12 @@ function renderSettings() {
             el('button', { class: 'btn', text: 'Download instead', onclick: () => { download(S.backupFile); toast('Backup downloaded.'); } })))
       : el('button', { class: 'btn primary', text: 'Prepare backup', onclick: prepareBackup })));
 
-  kids.push(el('div', { class: 'card' },
+  gen.push(el('div', { class: 'card' },
     el('h3', { text: '2 · Restore a backup' }),
     el('p', { text: 'On the other device, pick the backup file from iCloud Drive. It replaces the library on that device.' }),
     el('button', { class: 'btn', text: 'Choose backup file', onclick: () => $('#fileJson').click() })));
 
-  kids.push(el('div', { class: 'card' },
+  gen.push(el('div', { class: 'card' },
     el('h3', { text: '3 · Link audio' }),
     el('p', { text: missing.length
       ? `${recs.length - missing.length} of ${recs.length} recordings have audio on this device. Choose your iCloud Drive audio folder, or pick the files yourself (⋯ → Select → Select All). Files are matched by file name, so don’t rename them.`
@@ -1494,9 +1533,55 @@ function renderSettings() {
       el('button', { class: 'btn', disabled: !!(S.linkReport && S.linkReport.busy), text: 'Choose audio files', onclick: () => $('#fileLink').click() })) : null,
     missing.length ? el('ul', { class: 'miss' }, missing.slice(0, 300).map((r) => el('li', { text: `${r.title}${r.fileName ? ' — ' + r.fileName : ' — recorded in the app, no file'}` }))) : null));
 
-  kids.push(el('p', { class: 'muted', style: 'text-align:center;margin:22px 0 4px', text: 'Swar ' + APP_VERSION }));
+  const u = S.update;
+  gen.push(el('div', { class: 'card', id: 'updCard' },
+    el('h3', { text: 'App version' }),
+    el('p', { text: `This device is running Swar ${APP_VERSION}. ` + (
+      u.status === 'checking' ? 'Checking…'
+      : u.status === 'latest' ? 'That is the latest version.'
+      : u.status === 'available' ? `Swar ${u.version} is available. Your library is not affected by updating.`
+      : u.status === 'error' ? 'Could not check just now. You may be offline.'
+      : 'It checks for a newer version each time it opens while online.') }),
+    el('div', { class: 'btnrow' },
+      u.status === 'available' ? el('button', { class: 'btn primary', text: 'Update now', onclick: applyUpdate }) : null,
+      el('button', { class: 'btn', disabled: u.status === 'checking', text: 'Check for updates', onclick: () => checkUpdate(true) }))));
+  const sec = (text, first) => el('h2', { class: 'sec', style: first ? 'margin-top:6px' : '', text });
+  const kids = [sec('Recordings', true), ...rec, sec('Songs'), ...song, sec('General'), ...gen];
   $('#vSettings').replaceChildren(...kids);
 }
+
+/* ───────── App updates ─────────
+   The page asks the server for a fresh index.html (sw.js lets no-store requests through) and
+   compares its APP_VERSION line with the one that is running. */
+async function checkUpdate(manual) {
+  if (S.update.status === 'checking') return;
+  S.update = { status: 'checking' };
+  if (manual) renderSettings();
+  try {
+    if (!/^https?:$/.test(location.protocol)) throw new Error('local');
+    const res = await fetch('./index.html', { cache: 'no-store' });
+    if (!res.ok) throw new Error('http');
+    const text = await res.text();
+    const m = /const APP_VERSION = '([^']+)'/.exec(text);
+    if (!m) throw new Error('parse');
+    S.update = m[1] === APP_VERSION ? { status: 'latest' } : { status: 'available', version: m[1], text };
+  } catch (e) { S.update = { status: manual ? 'error' : 'idle' }; }
+  syncHeader(); renderSettings();
+  if (!manual && S.update.status === 'available') toast(`Swar ${S.update.version} is available.`, { action: 'Update', onAction: applyUpdate, ms: 9000 });
+}
+const applyUpdate = safe(async () => {
+  const u = S.update;
+  if (u.status !== 'available') return;
+  persistPos(true);
+  try {
+    if (window.caches) {
+      const c = await caches.open(SW_CACHE);
+      const mk = () => new Response(u.text, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      await c.put('./', mk()); await c.put('./index.html', mk());
+    }
+  } catch (e) { console.warn(e); }
+  location.reload();
+});
 
 /* ───────── Tag management ───────── */
 function renameTag(old, name) {
@@ -1565,6 +1650,7 @@ function setTab(t) {
 }
 function renderAll() { renderRecs(); renderSongs(); renderSettings(); updatePlayer(); }
 for (const b of document.querySelectorAll('nav.tabs button')) b.onclick = () => setTab(b.dataset.tab);
+$('#viewVer').onclick = () => { const c = document.getElementById('updCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 $('#addBtn').onclick = () => (S.tab !== 'songs' ? openAddRec() : S.songView === 'home' ? openListName(null) : openSongForm(null));
 $('#recQ').addEventListener('input', (e) => { S.recQ = e.target.value; S.recLimit = 100; renderRecs(); });
 $('#songQ').addEventListener('input', (e) => { S.songQ = e.target.value; renderSongs(); });
@@ -1592,6 +1678,7 @@ async function init() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline cache not installed', e));
   }
+  if (navigator.onLine !== false) setTimeout(() => checkUpdate(false), 3000);
 }
 init();
 })();
