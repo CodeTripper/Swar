@@ -55,9 +55,9 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .vdot{width:11px;height:11px;border-radius:50%;background:var(--muted);opacity:.5}
 .vdot.ok{background:#16a34a;opacity:1}
 .vdot.new{background:#f59e0b;opacity:1}
-.rlist{gap:0 20px!important;margin-top:2px}
-.rrow{position:relative;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);min-width:0}
-.rlist.roomy .rrow{padding:12px 0;align-items:flex-start}
+.rlist{margin-top:2px}
+.rrow{position:relative;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 4px;border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden;min-width:0}
+.rlist.roomy .rrow{padding:10px 6px 10px 4px;align-items:flex-start}
 .rleft{flex:none;width:46px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
 .round.sm{width:32px;height:32px}
 .round.sm svg{width:16px;height:16px}
@@ -76,9 +76,9 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .nmark{flex:none;display:inline-flex;color:var(--muted)}
 .nmark svg{width:14px;height:14px}
 .rnote{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rprog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);border-radius:1px}
+.rprog{position:absolute;left:0;bottom:0;height:2px;background:var(--accent);border-radius:1px}
 .rrow .star{width:36px;height:40px}
-.mhead{grid-column:1/-1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 0 5px;border-bottom:1px solid var(--line)}
+.mhead{grid-column:1/-1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 4px 0}
 input[type=date]{width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);-webkit-appearance:none;appearance:none;text-align:left}
 .chip svg{width:15px;height:15px}
 .lname .n{font-weight:400;color:var(--muted);font-size:15px;margin-left:8px}
@@ -109,7 +109,7 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px;font-w
 .chip .n{opacity:.65;font-size:12px}
 .chip.ghost{border-style:dashed;color:var(--muted)}
 
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px;margin-top:6px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:8px;margin-top:6px}
 .list.single{grid-template-columns:minmax(0,1fr)}
 .list>*{min-width:0}
 main{overflow-x:clip}
@@ -123,7 +123,7 @@ main{overflow-x:clip}
 .tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--surface);color:var(--muted)}
 .tag.warn{background:var(--accent-soft);color:var(--accent)}
 #vSettings{max-width:680px;margin:0 auto}
-.lrow{align-items:center;padding:6px 14px 6px 6px;gap:4px}
+.lrow{align-items:center;padding:4px 14px 4px 6px;gap:4px}
 .lrow .tap{display:flex;align-items:center;gap:10px;min-height:44px;flex:1;min-width:0}
 .lrow .tap h3{flex:1;min-width:0}
 .star{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
@@ -325,7 +325,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v8';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v9';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
