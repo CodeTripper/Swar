@@ -1,4 +1,4 @@
-/* RiyazVault offline cache. Keep this file next to index.html. */
+/* Swar offline cache. Keep this file next to index.html. */
 const CACHE = 'riyazvault-v1';
 
 self.addEventListener('install', (e) => {
@@ -21,6 +21,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (e.request.cache === 'no-store') return;   /* the app's update check must reach the server */
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(e.request, { ignoreSearch: true });
