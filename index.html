@@ -19,17 +19,17 @@
   --bg:#ffffff; --surface:#f5f5f4; --line:#e7e5e4; --text:#1c1917; --muted:#78716c;
   --accent:#c2410c; --accent-soft:#fff1e8; --on-accent:#ffffff; --danger:#b91c1c;
   --sab:env(safe-area-inset-bottom,0px); --sat:env(safe-area-inset-top,0px);
-  --tab-h:58px; color-scheme:light;
+  --tab-h:58px; color-scheme:light; --pS:75%; --pB:90%; --pF:24%;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0e0e10; --surface:#1a1a1d; --line:#2a2a2e; --text:#f5f5f4; --muted:#a8a29e;
-    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark;
+    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark; --pS:40%; --pB:23%; --pF:84%;
   }
 }
 :root[data-theme="dark"]{
     --bg:#0e0e10; --surface:#1a1a1d; --line:#2a2a2e; --text:#f5f5f4; --muted:#a8a29e;
-    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark;
+    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark; --pS:40%; --pB:23%; --pF:84%;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -55,6 +55,32 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .vdot{width:11px;height:11px;border-radius:50%;background:var(--muted);opacity:.5}
 .vdot.ok{background:#16a34a;opacity:1}
 .vdot.new{background:#f59e0b;opacity:1}
+.rlist{gap:0 20px!important;margin-top:2px}
+.rrow{position:relative;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);min-width:0}
+.rlist.roomy .rrow{padding:12px 0;align-items:flex-start}
+.rleft{flex:none;width:46px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
+.round.sm{width:32px;height:32px}
+.round.sm svg{width:16px;height:16px}
+.rdur{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1}
+.rbody{flex:1;min-width:0;display:block;text-align:left}
+.rbody h3{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow.playing h3{color:var(--accent)}
+.rline{display:flex;align-items:center;gap:8px;margin-top:3px;min-height:20px}
+.rtags{flex:1;min-width:0;display:flex;gap:5px;align-items:center;overflow:hidden;white-space:nowrap;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
+.rlist.roomy .rtags{-webkit-mask-image:none;mask-image:none}
+.rtags .tag{flex:none}
+.rlist.roomy .rtags{flex-wrap:wrap}
+.rdate{flex:none;font-size:12px;color:var(--muted)}
+.tag.rpill{background:hsl(var(--h) var(--pS) var(--pB));color:hsl(var(--h) 70% var(--pF));font-weight:600}
+.nmark{flex:none;display:inline-flex;color:var(--muted)}
+.nmark svg{width:14px;height:14px}
+.rnote{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rprog{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);border-radius:1px}
+.rrow .star{width:36px;height:40px}
+.mhead{grid-column:1/-1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 0 5px;border-bottom:1px solid var(--line)}
+input[type=date]{width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);-webkit-appearance:none;appearance:none;text-align:left}
+.chip svg{width:15px;height:15px}
 .lname .n{font-weight:400;color:var(--muted);font-size:15px;margin-left:8px}
 .chips{padding-top:2px!important}
 .top h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
@@ -297,8 +323,9 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 
 /* ───────── Constants & helpers ───────── */
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
+const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v7';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v8';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -308,6 +335,8 @@ const ICON = {
   starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>',
   menu: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   grip: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/></svg>'
 };
 const $ = (s) => document.querySelector(s);
@@ -431,8 +460,8 @@ const DB = {
 
 /* ───────── State ───────── */
 const S = {
-  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new' }, listSort: 'new', audioIds: new Set(),
-  tab: 'recs', recQ: '', recTags: new Set(), recStar: false, recLimit: 100, songQ: '', songView: 'home', songListId: null, openSong: null,
+  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new', recSort: 'new', density: 'compact' }, listSort: 'new', audioIds: new Set(),
+  tab: 'recs', recQ: '', recTags: new Set(), recStar: false, recFrom: '', recTo: '', recLen: 'any', recSort: 'new', raagTags: [], raagHues: {}, recLimit: 100, songQ: '', songView: 'home', songListId: null, openSong: null,
   cur: null, update: { status: 'idle' }, backupFile: null, backupNote: '', linkReport: null
 };
 const liveRecs = () => S.recs.filter((r) => !r.deleted);
@@ -440,7 +469,7 @@ const liveSongs = () => S.songs.filter((s) => !s.deleted);
 const saveRec = (r) => DB.put('recs', r.id, r);
 const saveSong = (s) => DB.put('songs', s.id, s);
 const saveLists = () => DB.put('meta', 'lists', S.lists);
-const saveTags = () => DB.put('meta', 'tags', S.tags);
+const saveTags = () => DB.put('meta', 'tags', S.tags).then(() => DB.put('meta', 'raagTags', S.raagTags));
 function saveSettings() {
   try { localStorage.setItem('rv-theme', S.settings.theme); } catch (e) {}
   return DB.put('meta', 'settings', S.settings);
@@ -529,7 +558,13 @@ async function loadAll() {
   const tg = await DB.get('meta', 'tags');
   S.tags = Array.isArray(tg) ? tg.map(str) : [...PRESET_TAGS, ...((await DB.get('meta', 'customTags')) || []).map(str)];
   const st = (await DB.get('meta', 'settings')) || {};
-  S.settings = { theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'system', autoplay: st.autoplay !== false, listSort: st.listSort === 'az' ? 'az' : 'new' };
+  S.settings = { theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'system', autoplay: st.autoplay !== false, listSort: st.listSort === 'az' ? 'az' : 'new',
+    recSort: ['new', 'old', 'title', 'long'].includes(st.recSort) ? st.recSort : 'new', density: st.density === 'roomy' ? 'roomy' : 'compact' };
+  S.recSort = S.settings.recSort;
+  const rt = await DB.get('meta', 'raagTags');
+  S.raagTags = Array.isArray(rt) ? rt.map(str) : S.tags.filter((t) => RAAG_PRESETS.includes(t));
+  const rh = await DB.get('meta', 'raagHues');
+  S.raagHues = rh && typeof rh === 'object' ? rh : {};
   S.listSort = S.settings.listSort;   /* the Songs screen starts from the default each time the app opens */
   applyTheme();
   /* finish deletions that were pending when the app was last closed */
@@ -700,13 +735,60 @@ function allTags() {
   }
   return out;
 }
+const REC_SORTS = [['new', 'Newest'], ['old', 'Oldest'], ['title', 'Title'], ['long', 'Longest']];
+const REC_LENS = [['any', 'Any length', 0, Infinity], ['s', 'Under 2 min', 0, 120], ['m', '2–10 min', 120, 600], ['l', '10–30 min', 600, 1800], ['xl', 'Over 30 min', 1800, Infinity]];
+const toYMD = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayStart = (v) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+/* "Yaman" and "Yaman Raag" count as the same raag, and get the same colour */
+const raagKey = (t) => str(t).toLowerCase().replace(/\b(raa?g|raga)\b/g, ' ').replace(/\s+/g, ' ').trim();
+/* each raag is given the next colour in the palette the first time it is seen, and keeps it */
+const RAAG_HUES = [210, 140, 285, 50, 330, 175, 250, 95, 0, 310, 195, 70, 160, 270, 120, 230];
+function raagHue(name) {
+  const k = raagKey(name) || str(name).toLowerCase();
+  if (!(k in S.raagHues)) {
+    S.raagHues[k] = RAAG_HUES[Object.keys(S.raagHues).length % RAAG_HUES.length];
+    DB.put('meta', 'raagHues', S.raagHues).catch(() => {});
+  }
+  return S.raagHues[k];
+}
+function shortDate(t) {
+  const d = new Date(t), s = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return d.getFullYear() === new Date().getFullYear() ? s : `${s} '${String(d.getFullYear()).slice(2)}`;
+}
+function recFilterCount() { return (S.recFrom || S.recTo ? 1 : 0) + (S.recLen !== 'any' ? 1 : 0) + (S.recStar ? 1 : 0) + S.recTags.size; }
+function clearRecFilters() { S.recTags.clear(); S.recStar = false; S.recFrom = ''; S.recTo = ''; S.recLen = 'any'; S.recLimit = 100; }
 function recMatches(r) {
   if (S.recStar && !r.star) return false;
   for (const t of S.recTags) if (!r.tags.includes(t)) return false;
+  if (S.recFrom && r.created < dayStart(S.recFrom)) return false;
+  if (S.recTo && r.created >= dayStart(S.recTo) + 864e5) return false;
+  if (S.recLen !== 'any') { const L = REC_LENS.find((x) => x[0] === S.recLen); if (L && !(r.duration >= L[2] && r.duration < L[3])) return false; }
   const q = S.recQ.trim().toLowerCase();
   if (!q) return true;
   const hay = [r.title, r.tags.join(' '), r.notes, r.raag, r.taal].join(' ').toLowerCase();
   return q.split(/\s+/).every((w) => hay.includes(w));
+}
+function recSortFn() {
+  const k = S.recSort;
+  const base = k === 'old' ? (a, b) => a.created - b.created
+    : k === 'title' ? (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })
+    : k === 'long' ? (a, b) => b.duration - a.duration
+    : (a, b) => b.created - a.created;
+  return (a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || base(a, b);
+}
+/* raag pills first (coloured), then the other tags; max = 0 shows them all */
+function recPills(r, max) {
+  const out = [], seen = new Set();
+  for (const n of [r.raag, ...r.tags.filter((t) => S.raagTags.includes(t))]) {
+    if (!n) continue;
+    const k = raagKey(n) || n.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(el('span', { class: 'tag rpill', style: `--h:${raagHue(n)}`, text: n }));
+  }
+  for (const t of r.tags) if (!S.raagTags.includes(t) && !seen.has(raagKey(t))) out.push(el('span', { class: 'tag', text: t }));
+  if (max && out.length > max) { const extra = out.length - max; out.length = max; out.push(el('span', { class: 'tag', text: '+' + extra })); }
+  return out;
 }
 function renderRecs() {
   const recs = liveRecs();
@@ -716,48 +798,95 @@ function renderRecs() {
   const tags = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
   const nStar = recs.filter((r) => r.star).length;
   if (!nStar) S.recStar = false;
+  const nf = recFilterCount();
   setKids($('#recChips'),
+    el('button', { class: 'chip' + (nf ? ' on' : ''), 'aria-label': 'Sort and filter' + (nf ? `, ${nf} filters on` : ''), onclick: openRecFilter },
+      el('span', { html: ICON.filter, style: 'display:inline-flex' }), 'Filter', nf ? el('span', { class: 'n', text: nf }) : null),
     nStar ? el('button', { class: 'chip' + (S.recStar ? ' on' : ''), 'aria-pressed': S.recStar ? 'true' : 'false',
       onclick: () => { S.recStar = !S.recStar; S.recLimit = 100; renderRecs(); } }, '★ Starred', el('span', { class: 'n', text: nStar })) : null,
     tags.map((t) => el('button', {
       class: 'chip' + (S.recTags.has(t) ? ' on' : ''), 'aria-pressed': S.recTags.has(t) ? 'true' : 'false',
       onclick: () => { S.recTags.has(t) ? S.recTags.delete(t) : S.recTags.add(t); S.recLimit = 100; renderRecs(); }
     }, t, el('span', { class: 'n', text: counts.get(t) }))));
-  $('#recChips').hidden = !tags.length && !nStar;
+  $('#recChips').hidden = !recs.length;
 
-  const shown = recs.filter(recMatches).sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || b.created - a.created);
-  const filtered = S.recTags.size || S.recQ.trim() || S.recStar;
-  setKids($('#recCount'), 
-    el('span', { text: filtered ? `${shown.length} of ${recs.length} recordings` : `${recs.length} recording${recs.length === 1 ? '' : 's'}` }),
-    filtered ? el('button', { class: 'btn small', text: 'Clear filters', onclick: () => { S.recTags.clear(); S.recStar = false; S.recLimit = 100; S.recQ = ''; $('#recQ').value = ''; renderRecs(); } }) : null
-  );
+  const shown = recs.filter(recMatches).sort(recSortFn());
+  const filtered = nf || S.recQ.trim();
+  $('#recCount').hidden = !filtered;
+  setKids($('#recCount'),
+    el('span', { text: `${shown.length} of ${recs.length} recordings` }),
+    el('button', { class: 'btn small', text: 'Clear', 'aria-label': 'Clear search and filters', onclick: () => { clearRecFilters(); S.recQ = ''; $('#recQ').value = ''; renderRecs(); } }));
+  const roomy = S.settings.density === 'roomy', box = $('#recList');
+  box.className = 'list rlist' + (roomy ? ' roomy' : '');
   if (!shown.length) {
-    $('#recList').replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1',
-      text: recs.length ? 'No recordings match this search.' : 'No recordings yet. Tap “+ Add” to import a voice memo or record a clip.' }));
+    box.replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1',
+      text: recs.length ? 'No recordings match this search or filter.' : 'No recordings yet. Tap “+ Add” to import a voice memo or record a clip.' }));
     return;
   }
-  const rows = shown.slice(0, S.recLimit).map((r) => {
+  const dated = S.recSort === 'new' || S.recSort === 'old', kids = [];
+  let lastKey = null;
+  for (const r of shown.slice(0, S.recLimit)) {
+    const d = new Date(r.created);
+    const key = r.star ? '★' : dated ? d.getFullYear() + '-' + d.getMonth() : lastKey === '★' ? 'rest' : lastKey;
+    if (key !== lastKey) {
+      lastKey = key;
+      kids.push(el('div', { class: 'mhead', text: key === '★' ? '★ Starred' : key === 'rest' ? 'Others' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }));
+    }
     const has = S.audioIds.has(r.id);
-    const meta = [fmt(r.duration), fmtDate(r.created), r.raag && 'Raag ' + r.raag, r.taal].filter(Boolean).join(' · ');
     const on = !!S.cur && S.cur.id === r.id && !!curBlob && !audio.paused;
-    return el('div', { class: 'row' },
-      has ? el('button', { class: 'round fill', html: on ? ICON.pause : ICON.play, 'aria-label': (on ? 'Pause ' : 'Play ') + r.title,
-        onclick: safe(() => quickPlay(r.id)) }) : el('span', { class: 'round', 'aria-hidden': 'true', style: 'border:1px dashed var(--line)' }),
-      el('div', { class: 'body' },
-        el('button', { class: 'tap', onclick: safe(() => openPlayer(r.id, S.settings.autoplay)) },
-          el('h3', { text: r.title }),
-          el('div', { class: 'muted', text: meta }),
-          el('div', { class: 'tags' },
-            !has ? el('span', { class: 'tag warn', text: 'Audio not linked' }) : null,
-            has && r.pos > 5 ? el('span', { class: 'tag warn', text: 'Resume ' + fmt(r.pos) }) : null,
-            r.tags.map((t) => el('span', { class: 'tag', text: t }))),
-          r.notes ? el('div', { class: 'muted', style: 'margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden', text: r.notes }) : null
-        )),
-      starBtn(r.star, r.title, () => { r.star = !r.star; saveRec(r).catch((e) => toast(errMsg(e))); renderRecs(); }));
-  });
-  const left = shown.length - rows.length;
-  setKids($('#recList'), rows, left > 0 ? el('button', { class: 'btn block more', text: `Show ${Math.min(100, left)} more (${left} not shown)`,
+    kids.push(el('div', { class: 'rrow' + (on ? ' playing' : '') },
+      has ? el('button', { class: 'rleft', 'aria-label': (on ? 'Pause ' : 'Play ') + r.title, onclick: safe(() => quickPlay(r.id)) },
+              el('span', { class: 'round fill sm', html: on ? ICON.pause : ICON.play }), el('span', { class: 'rdur', text: fmt(r.duration) }))
+          : el('div', { class: 'rleft' }, el('span', { class: 'round sm', style: 'border:1px dashed var(--line)' }), el('span', { class: 'rdur', text: fmt(r.duration) })),
+      el('button', { class: 'tap rbody', onclick: safe(() => openPlayer(r.id, S.settings.autoplay)) },
+        el('h3', { text: r.title }),
+        el('div', { class: 'rline' },
+          el('span', { class: 'rtags' },
+            !has ? el('span', { class: 'tag warn', text: 'Not linked' }) : null,
+            recPills(r, roomy ? 0 : 3)),
+          r.notes && !roomy ? el('span', { class: 'nmark', html: ICON.note, role: 'img', 'aria-label': 'Has notes' }) : null,
+          el('span', { class: 'rdate', text: shortDate(r.created) })),
+        roomy && r.notes ? el('div', { class: 'muted rnote', text: r.notes }) : null),
+      starBtn(r.star, r.title, () => { r.star = !r.star; saveRec(r).catch((e) => toast(errMsg(e))); renderRecs(); }),
+      has && r.pos > 5 && r.duration > 0 ? el('div', { class: 'rprog', style: `width:${Math.min(100, r.pos / r.duration * 100).toFixed(1)}%` }) : null));
+  }
+  const left = shown.length - Math.min(shown.length, S.recLimit);
+  setKids(box, kids, left > 0 ? el('button', { class: 'btn block more', style: 'margin-top:12px', text: `Show ${Math.min(100, left)} more (${left} not shown)`,
     onclick: () => { S.recLimit += 100; renderRecs(); } }) : null);
+}
+function openRecFilter() {
+  const body = el('div', {});
+  const changed = () => { S.recLimit = 100; renderRecs(); draw(); };
+  const draw = () => {
+    const recs = liveRecs(), counts = new Map();
+    for (const r of recs) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
+    const tags = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+    const n = recs.filter(recMatches).length, nStar = recs.filter((r) => r.star).length;
+    const one = (opts, cur, pick) => el('div', { class: 'chips wrap' }, opts.map(([v, label]) => el('button', { type: 'button',
+      class: 'chip' + (v === cur ? ' on' : ''), 'aria-pressed': v === cur ? 'true' : 'false', text: label, onclick: () => { pick(v); changed(); } })));
+    const from = el('input', { type: 'date', value: S.recFrom, 'aria-label': 'From date' });
+    const to = el('input', { type: 'date', value: S.recTo, 'aria-label': 'To date' });
+    from.addEventListener('change', () => { S.recFrom = from.value; if (S.recTo && S.recFrom && S.recTo < S.recFrom) S.recTo = S.recFrom; changed(); });
+    to.addEventListener('change', () => { S.recTo = to.value; if (S.recTo && S.recFrom && S.recTo < S.recFrom) S.recFrom = S.recTo; changed(); });
+    setKids(body,
+      el('label', { class: 'f', text: 'Sort by' }), one(REC_SORTS, S.recSort, (v) => { S.recSort = v; }),
+      el('label', { class: 'f', text: 'Date: from – to' }),
+      el('div', { style: 'display:grid;grid-template-columns:1fr 1fr auto;gap:8px' }, from, to,
+        el('button', { class: 'btn', disabled: !S.recFrom && !S.recTo, text: 'Any', 'aria-label': 'Clear dates', onclick: () => { S.recFrom = ''; S.recTo = ''; changed(); } })),
+      el('label', { class: 'f', text: 'Length' }), one(REC_LENS.map((x) => [x[0], x[1]]), S.recLen, (v) => { S.recLen = v; }),
+      el('label', { class: 'f', text: 'Tags (a recording must have all that are selected)' }),
+      el('div', { class: 'chips wrap' },
+        nStar ? el('button', { type: 'button', class: 'chip' + (S.recStar ? ' on' : ''), 'aria-pressed': S.recStar ? 'true' : 'false', text: '★ Starred',
+          onclick: () => { S.recStar = !S.recStar; changed(); } }) : null,
+        tags.map((t) => el('button', { type: 'button', class: 'chip' + (S.recTags.has(t) ? ' on' : ''), 'aria-pressed': S.recTags.has(t) ? 'true' : 'false',
+          onclick: () => { S.recTags.has(t) ? S.recTags.delete(t) : S.recTags.add(t); changed(); } }, t, el('span', { class: 'n', text: counts.get(t) }))),
+        !tags.length && !nStar ? el('span', { class: 'muted', text: 'No tags in use yet.' }) : null),
+      el('div', { style: 'display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px' },
+        el('button', { class: 'btn', disabled: !recFilterCount(), text: 'Clear', 'aria-label': 'Clear filters', onclick: () => { clearRecFilters(); changed(); } }),
+        el('button', { class: 'btn primary', text: `Show ${n} recording${n === 1 ? '' : 's'}`, onclick: () => closeSheet(true) })));
+  };
+  draw();
+  openSheet('Sort and filter', body);
 }
 /* play or pause straight from the list, without opening the detail screen */
 async function quickPlay(id) {
@@ -928,19 +1057,23 @@ function openRecForm(opt) {
   const raag = el('input', { type: 'text', value: rec ? rec.raag : '', placeholder: 'Optional', autocomplete: 'off' });
   const taal = el('input', { type: 'text', value: rec ? rec.taal : '', placeholder: 'Optional', autocomplete: 'off' });
   const notes = el('textarea', { value: rec ? rec.notes : '', placeholder: 'Your notes' });
+  const fileTime = (f) => (f && f.lastModified > 0 ? f.lastModified : Date.now());
+  const baseT = rec ? rec.created : opt.files ? fileTime(opt.files[0]) : Date.now();
+  const date = el('input', { type: 'date', value: toYMD(baseT), max: toYMD(Date.now() + 864e5) });
+  const pickT = (t) => (date.value && date.value !== toYMD(t) ? dayStart(date.value) + 432e5 : t);
   const saveBtn = el('button', { class: 'btn primary block', text: rec ? 'Save changes' : many ? `Import ${opt.files.length} recordings` : 'Save recording' });
   let saved = false;
 
   saveBtn.onclick = safe(async () => {
     const tags = [...selected];
     if (rec) {
-      rec.title = title.value.trim() || rec.title; rec.tags = tags; rec.raag = raag.value.trim(); rec.taal = taal.value.trim(); rec.notes = notes.value;
+      rec.title = title.value.trim() || rec.title; rec.tags = tags; rec.raag = raag.value.trim(); rec.taal = taal.value.trim(); rec.notes = notes.value; rec.created = pickT(rec.created);
       await saveRec(rec);
       saved = true; closeSheet(true); renderRecs(); updatePlayer(); toast('Saved.');
       return;
     }
     saveBtn.disabled = true;
-    const items = opt.files ? opt.files.map((f) => ({ blob: f, name: f.name, mime: mimeOf(f) }))
+    const items = opt.files ? opt.files.map((f) => ({ blob: f, name: f.name, mime: mimeOf(f), time: fileTime(f) }))
       : [{ blob: opt.blob, name: '', mime: opt.blob.type || 'audio/mp4', duration: opt.duration }];
     let done = 0, failed = 0, dupes = 0;
     const have = new Set(liveRecs().map((r) => r.fileName.toLowerCase() + '|' + r.size));
@@ -951,7 +1084,7 @@ function openRecForm(opt) {
         const buf = await it.blob.arrayBuffer();
         const d = it.duration || await probeDuration(it.blob);
         const r = normRec({ id: uid(), title: many ? it.name.replace(/\.[^.]+$/, '') : (title.value.trim() || defTitle), tags,
-          raag: raag.value.trim(), taal: taal.value.trim(), notes: notes.value, created: Date.now() + done, duration: d,
+          raag: raag.value.trim(), taal: taal.value.trim(), notes: notes.value, created: many ? it.time : pickT(it.time || Date.now()), duration: d,
           fileName: it.name, size: it.blob.size, mime: it.mime, source: opt.files ? 'file' : 'mic' });
         await DB.put('audio', r.id, { buf, mime: it.mime });
         await saveRec(r);
@@ -968,12 +1101,13 @@ function openRecForm(opt) {
   });
 
   const body = el('div', {},
-    many ? el('div', { class: 'banner', text: `${opt.files.length} files selected. Each keeps its file name as the title; the tags and notes below apply to all of them.` }) : null,
+    many ? el('div', { class: 'banner', text: `${opt.files.length} files selected. Each keeps its file name as the title and its file date as the recording date; the tags and notes below apply to all of them.` }) : null,
     many ? null : el('label', { class: 'f', text: 'Title' }), many ? null : title,
     el('label', { class: 'f', text: 'Tags' }), tagPicker(selected),
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
       el('div', {}, el('label', { class: 'f', text: 'Raag' }), raag),
       el('div', {}, el('label', { class: 'f', text: 'Taal' }), taal)),
+    many ? null : el('label', { class: 'f', text: 'Date recorded' }), many ? null : date,
     el('label', { class: 'f', text: 'Notes' }), notes,
     el('div', { style: 'margin-top:16px' }, saveBtn));
   openSheet(rec ? 'Edit recording' : many ? 'Import recordings' : opt.files ? 'Import recording' : 'Save recording', body,
@@ -1380,7 +1514,7 @@ function fromB64(b64) {
 const prepareBackup = safe(async () => {
   const data = { app: 'Swar', format: 1, exportedAt: new Date().toISOString(),
     recs: liveRecs().map((r) => normRec(r)), songs: liveSongs().map((s) => normSong(s)),
-    lists: S.lists, tags: allTags(), embedded: {} };
+    lists: S.lists, tags: allTags(), raagTags: S.raagTags, raagHues: S.raagHues, embedded: {} };
   let total = 0; const skipped = [];
   for (const r of data.recs) {
     if (r.source !== 'mic') continue;
@@ -1419,6 +1553,10 @@ async function applyBackup(d) {
   for (const s of (Array.isArray(d.songs) ? d.songs : []).map(normSong)) await DB.put('songs', s.id, s);
   await DB.put('meta', 'lists', Array.isArray(d.lists) ? d.lists : []);
   await DB.put('meta', 'tags', Array.isArray(d.tags) ? d.tags.map(str) : [...PRESET_TAGS, ...(Array.isArray(d.customTags) ? d.customTags.map(str) : [])]);
+  if (Array.isArray(d.raagTags)) await DB.put('meta', 'raagTags', d.raagTags.map(str)); else await DB.del('meta', 'raagTags');
+  const hues = {};
+  if (d.raagHues && typeof d.raagHues === 'object') for (const [k, v] of Object.entries(d.raagHues)) if (Number.isFinite(Number(v))) hues[str(k)] = Number(v) % 360;
+  await DB.put('meta', 'raagHues', hues);
   await DB.put('meta', 'seeded', true);
   for (const k of await DB.keys('audio')) if (!ids.has(k)) await DB.del('audio', k);
   for (const [id, a] of Object.entries(d.embedded || {})) {
@@ -1427,7 +1565,7 @@ async function applyBackup(d) {
   }
   for (const r of recs) if (r.source === 'sample' && SAMPLES[r.sampleKey]) await DB.put('audio', r.id, { buf: SAMPLES[r.sampleKey](), mime: 'audio/wav' });
   await loadAll();
-  S.recTags.clear(); S.songView = 'home'; S.songListId = null; S.openSong = null; S.backupFile = null; S.linkReport = null;
+  clearRecFilters(); S.songView = 'home'; S.songListId = null; S.openSong = null; S.backupFile = null; S.linkReport = null;
   renderAll();
   const linked = liveRecs().filter((r) => S.audioIds.has(r.id)).length;
   toast(`Library restored. ${linked} of ${liveRecs().length} recordings have audio on this device.`, { ms: 6000 });
@@ -1481,6 +1619,14 @@ function renderSettings() {
     el('p', { text: 'System follows the light or dark setting of this device.' }),
     seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.theme, (v) => { S.settings.theme = v; applyTheme(); })));
   rec.push(el('div', { class: 'card' },
+    el('h3', { text: 'Default sorting' }),
+    el('p', { text: 'How the list is ordered when the app opens. Starred recordings always stay on top.' }),
+    seg(REC_SORTS, S.settings.recSort, (v) => { S.settings.recSort = v; S.recSort = v; renderRecs(); })));
+  rec.push(el('div', { class: 'card' },
+    el('h3', { text: 'List density' }),
+    el('p', { text: 'Compact fits about twice as many recordings on a screen. Comfortable also shows a line of notes and every tag.' }),
+    seg([['compact', 'Compact'], ['roomy', 'Comfortable']], S.settings.density, (v) => { S.settings.density = v; renderRecs(); })));
+  rec.push(el('div', { class: 'card' },
     el('h3', { text: 'Start playing when a recording is opened' }),
     el('p', { text: 'Off opens the recording paused at the place you stopped.' }),
     seg([[true, 'On'], [false, 'Off']], S.settings.autoplay, (v) => { S.settings.autoplay = v; })));
@@ -1491,9 +1637,16 @@ function renderSettings() {
   tagIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagIn.value); } });
   rec.push(el('div', { class: 'card' },
     el('h3', { text: 'Tags' }),
+    el('p', { text: 'Turn on “Raag” for tags that name a raag. Each raag then gets its own colour in the recordings list.' }),
     el('div', { style: 'display:flex;gap:8px;margin:8px 0 10px' }, tagIn, el('button', { class: 'btn primary', text: 'Add', onclick: () => addTag(tagIn.value) })),
     allTags().map((t) => el('div', { class: 'trow' },
       el('span', {}, t, el('span', { class: 'muted', text: '  ' + (counts.get(t) || 0) })),
+      el('button', { class: 'chip' + (S.raagTags.includes(t) ? ' on' : ''), style: 'min-height:32px', text: 'Raag', 'aria-pressed': S.raagTags.includes(t) ? 'true' : 'false',
+        'aria-label': 'Mark ' + t + ' as a raag', onclick: () => {
+          S.raagTags = S.raagTags.includes(t) ? S.raagTags.filter((x) => x !== t) : [...S.raagTags, t];
+          if (!S.tags.includes(t)) S.tags.push(t);
+          saveTags().catch((e) => toast(errMsg(e))); renderAll();
+        } }),
       el('button', { class: 'btn small', text: 'Rename', 'aria-label': 'Rename tag ' + t, onclick: () => openTagName(t) }),
       el('button', { class: 'btn small danger', text: 'Delete', 'aria-label': 'Delete tag ' + t, onclick: () => deleteTag(t) })))));
 
@@ -1596,6 +1749,7 @@ function renameTag(old, name) {
   if (S.tags.includes(target)) { if (i >= 0) S.tags.splice(i, 1); }
   else if (i >= 0) S.tags[i] = target; else S.tags.push(target);
   if (S.recTags.delete(old)) S.recTags.add(target);
+  if (S.raagTags.includes(old)) S.raagTags = S.raagTags.map((t) => (t === old ? target : t)).filter((t, i, arr) => arr.indexOf(t) === i);
   saveTags().catch(() => {});
   renderAll();
 }
@@ -1629,11 +1783,14 @@ function deleteTag(tag) {
   const before = hit.map((r) => r.tags.slice());
   for (const r of hit) { r.tags = r.tags.filter((t) => t !== tag); saveRec(r).catch(() => {}); }
   if (idx >= 0) S.tags.splice(idx, 1);
+  const wasRaag = S.raagTags.includes(tag);
+  S.raagTags = S.raagTags.filter((t) => t !== tag);
   S.recTags.delete(tag);
   saveTags().catch(() => {}); renderAll();
   toast(`Deleted tag “${tag}”` + (hit.length ? ` from ${hit.length} recording${hit.length === 1 ? '' : 's'}.` : '.'), { action: 'Undo', onAction: () => {
     hit.forEach((r, i) => { r.tags = before[i]; saveRec(r).catch(() => {}); });
     if (idx >= 0) S.tags.splice(Math.min(idx, S.tags.length), 0, tag);
+    if (wasRaag) S.raagTags.push(tag);
     saveTags().catch(() => {}); renderAll();
   } });
 }
