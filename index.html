@@ -114,7 +114,8 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px;font-w
 .list>*{min-width:0}
 main{overflow-x:clip}
 .row{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);display:flex;gap:10px;align-items:flex-start}
-.row.dragging{opacity:.6;border-color:var(--accent)}
+.row.dragging{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 6px 20px rgba(0,0,0,.18);position:relative;z-index:2}
+.noselect,.noselect *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .row .body{flex:1;min-width:0}
 .row .tap{display:block;width:100%;text-align:left}
 .row h3{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -131,7 +132,7 @@ main{overflow-x:clip}
 .star svg{width:22px;height:22px}
 .more{grid-column:1/-1}
 .lrow .muted{flex:none;font-size:15px}
-.handle{flex:none;width:36px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);
+.handle{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:none;width:40px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);
   touch-action:none;cursor:grab;font-size:20px;margin:-4px 0 0 -8px}
 .num{flex:none;width:22px;color:var(--muted);font-size:13px;padding-top:2px;text-align:right}
 .detail{margin-top:10px;display:grid;gap:8px}
@@ -325,7 +326,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v10';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v11';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -493,7 +494,7 @@ function normRec(r) {
 }
 function normSong(s) {
   return { id: str(s.id) || uid(), title: str(s.title) || 'Untitled', artist: str(s.artist), album: str(s.album),
-    year: str(s.year), raga: str(s.raga), notes: str(s.notes), url: str(s.url), created: Number(s.created) || Date.now() };
+    year: str(s.year), raga: str(s.raga), tempo: str(s.tempo), notes: str(s.notes), url: str(s.url), created: Number(s.created) || Date.now() };
 }
 
 /* ───────── Synthesised sample audio ───────── */
@@ -1032,47 +1033,57 @@ function probeDuration(blob) {
     a.src = url;
   });
 }
-/* Selected tags come first. The box searches the rest and creates a tag when nothing matches;
-   with many tags only the most used are shown until "more" is tapped or something is typed. */
+/* Shared picker for tags and playlists. Selected chips come first. The box searches the rest and
+   creates a new one when nothing matches; with many, only the most used show until "more" is tapped.
+   o.items() -> [{key, label, n}], o.selected = Set of keys, o.create(name) -> key, o.noun = 'tag' | 'list' */
 const TAG_LIMIT = 12;
-function tagPicker(selected) {
+function chipPicker(o) {
+  const sel = o.selected;
   const box = el('div', { class: 'chips wrap', style: 'margin-top:6px' });
-  const input = el('input', { type: 'text', placeholder: 'Search or add a tag', autocomplete: 'off', enterKeyHint: 'done', 'aria-label': 'Search or add a tag' });
+  const input = el('input', { type: 'text', placeholder: `Search or add a ${o.noun}`, autocomplete: 'off', enterKeyHint: 'done', 'aria-label': `Search or add a ${o.noun}` });
   const addBtn = el('button', { type: 'button', class: 'btn', text: 'Add' });
-  const counts = new Map();
-  for (const r of liveRecs()) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
   let showAll = false;
   const draw = () => {
     const raw = input.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase();
-    const all = allTags();
-    for (const t of selected) if (!all.includes(t)) all.push(t);
-    const exact = all.find((t) => t.toLowerCase() === q);
-    const sel = all.filter((t) => selected.has(t));
-    let rest = all.filter((t) => !selected.has(t)).sort((x, y) => (counts.get(y) || 0) - (counts.get(x) || 0) || x.localeCompare(y));
-    if (q) rest = rest.filter((t) => t.toLowerCase().includes(q));
+    const all = o.items();
+    const exact = all.find((x) => x.label.toLowerCase() === q);
+    const on = all.filter((x) => sel.has(x.key));
+    let rest = all.filter((x) => !sel.has(x.key)).sort((x, y) => y.n - x.n || x.label.localeCompare(y.label));
+    if (q) rest = rest.filter((x) => x.label.toLowerCase().includes(q));
     const hidden = !q && !showAll ? Math.max(0, rest.length - TAG_LIMIT) : 0;
     if (hidden) rest = rest.slice(0, TAG_LIMIT);
-    const chip = (t) => el('button', { type: 'button', class: 'chip' + (selected.has(t) ? ' on' : ''), 'aria-pressed': selected.has(t) ? 'true' : 'false', text: t,
-      onclick: () => { selected.has(t) ? selected.delete(t) : selected.add(t); input.value = ''; draw(); } });
-    setKids(box, sel.map(chip), rest.map(chip),
+    const chip = (x) => el('button', { type: 'button', class: 'chip' + (sel.has(x.key) ? ' on' : ''), 'aria-pressed': sel.has(x.key) ? 'true' : 'false', text: x.label,
+      onclick: () => { sel.has(x.key) ? sel.delete(x.key) : sel.add(x.key); input.value = ''; draw(); } });
+    setKids(box, on.map(chip), rest.map(chip),
       hidden ? el('button', { type: 'button', class: 'chip ghost', text: `+ ${hidden} more`, onclick: () => { showAll = true; draw(); } }) : null,
-      q && !rest.length && !exact ? el('span', { class: 'muted', style: 'align-self:center', text: `No tag like that yet. Tap Add to create “${raw}”.` }) : null,
-      !q && !sel.length && !rest.length ? el('span', { class: 'muted', text: 'No tags yet. Type one above.' }) : null);
-    addBtn.disabled = !q || (!!exact && selected.has(exact));
+      q && !rest.length && !exact ? el('span', { class: 'muted', style: 'align-self:center', text: `No ${o.noun} like that yet. Tap Add to create “${raw}”.` }) : null,
+      !q && !on.length && !rest.length ? el('span', { class: 'muted', text: `No ${o.noun}s yet. Type one above.` }) : null);
+    addBtn.disabled = !q || (!!exact && sel.has(exact.key));
     addBtn.textContent = exact ? 'Select' : 'Add';
   };
   const add = () => {
     const v = input.value.trim().replace(/\s+/g, ' '); if (!v) return;
-    const existing = allTags().find((t) => t.toLowerCase() === v.toLowerCase());
-    const tag = existing || v;
-    if (!existing) { S.tags.push(tag); saveTags().catch(() => {}); }
-    selected.add(tag); input.value = ''; draw();
+    const existing = o.items().find((x) => x.label.toLowerCase() === v.toLowerCase());
+    sel.add(existing ? existing.key : o.create(v));
+    input.value = ''; draw();
   };
   input.addEventListener('input', draw);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   addBtn.onclick = add;
   draw();
   return el('div', {}, el('div', { style: 'display:flex;gap:8px' }, input, addBtn), box);
+}
+function tagPicker(selected) {
+  const counts = new Map();
+  for (const r of liveRecs()) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
+  return chipPicker({ noun: 'tag', selected,
+    items: () => { const all = allTags(); for (const t of selected) if (!all.includes(t)) all.push(t); return all.map((t) => ({ key: t, label: t, n: counts.get(t) || 0 })); },
+    create: (v) => { S.tags.push(v); saveTags().catch(() => {}); return v; } });
+}
+function listPicker(selected) {
+  return chipPicker({ noun: 'list', selected,
+    items: () => S.lists.map((l) => ({ key: l.id, label: l.name, n: l.songIds.length })),
+    create: (v) => { const l = { id: uid(), name: v, songIds: [] }; S.lists.push(l); saveLists().catch(() => {}); return l.id; } });
 }
 
 /* opt: {rec} to edit · {files:[File]} to import · {blob, duration} from the microphone */
@@ -1208,7 +1219,7 @@ function songsShown() {
   if (q) {
     const words = q.split(/\s+/);
     arr = arr.filter((s) => {
-      const hay = [s.title, s.artist, s.album, s.year, s.raga, s.notes, s.url, listsOf(s.id).map((x) => x.name).join(' ')].join(' ').toLowerCase();
+      const hay = [s.title, s.artist, s.album, s.year, s.raga, s.tempo, s.notes, s.url, listsOf(s.id).map((x) => x.name).join(' ')].join(' ').toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   }
@@ -1216,7 +1227,7 @@ function songsShown() {
 }
 function songText(s) {
   return ['🎵 *' + s.title + '*', s.artist && 'Singer: ' + s.artist, s.album && 'Film/Album: ' + s.album + (s.year ? ` (${s.year})` : ''),
-    s.raga && 'Raga/Scale: ' + s.raga, s.notes && 'Notes: ' + s.notes, validUrl(s.url)].filter(Boolean).join('\n');
+    s.raga && 'Raga/Scale: ' + s.raga, s.tempo && 'Tempo: ' + s.tempo, s.notes && 'Notes: ' + s.notes, validUrl(s.url)].filter(Boolean).join('\n');
 }
 function syncHeader() {
   const t = S.tab, l = S.songListId && listById(S.songListId);
@@ -1291,7 +1302,7 @@ function renderSongs() {
   }
   box.replaceChildren(...shown.map((s, i) => {
     const open = S.openSong === s.id, url = validUrl(s.url);
-    const sub = [s.artist, s.album && s.album + (s.year ? ` (${s.year})` : ''), s.raga].filter(Boolean).join(' · ');
+    const sub = [s.artist, s.album && s.album + (s.year ? ` (${s.year})` : ''), s.raga, s.tempo].filter(Boolean).join(' · ');
     let detail = null;
     if (open) {
       const ta = el('textarea', { value: s.notes, placeholder: 'Practice or performance notes', 'aria-label': 'Notes' });
@@ -1345,29 +1356,33 @@ async function purgeSong(id) {
   if (touched) await saveLists();
 }
 
-/* drag to reorder inside one playlist */
+/* Drag to reorder inside one playlist. Fingers use touch events and a mouse uses pointer events.
+   The row being dragged is never moved in the page; its neighbours are moved around it, because some
+   phones drop the touch when the element under the finger is re-inserted. */
 (function enableDrag() {
   const box = $('#songList'); let drag = null;
-  box.addEventListener('pointerdown', (e) => {
-    const h = e.target.closest('.handle'); if (!h) return;
-    e.preventDefault();
-    drag = h.closest('.row'); drag.classList.add('dragging');
-    try { box.setPointerCapture(e.pointerId); } catch (err) {}
-  });
-  box.addEventListener('pointermove', (e) => {
+  const begin = (handle) => {
+    drag = handle.closest('.row');
+    if (!drag) return false;
+    drag.classList.add('dragging'); document.body.classList.add('noselect');
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+    return true;
+  };
+  const move = (y) => {
     if (!drag) return;
-    e.preventDefault();
-    let before = null;
-    for (const r of box.querySelectorAll('.row')) {
-      if (r === drag) continue;
-      const b = r.getBoundingClientRect();
-      if (e.clientY < b.top + b.height / 2) { before = r; break; }
+    const others = [...box.querySelectorAll('.row')].filter((r) => r !== drag);
+    let idx = others.length;
+    for (let i = 0; i < others.length; i++) { const b = others[i].getBoundingClientRect(); if (y < b.top + b.height / 2) { idx = i; break; } }
+    const cur = [...box.querySelectorAll('.row')].indexOf(drag);
+    if (cur !== idx) {
+      others.slice(0, idx).forEach((r) => box.insertBefore(r, drag));
+      others.slice(idx).forEach((r) => box.appendChild(r));
     }
-    if (before ? drag.nextElementSibling !== before : box.lastElementChild !== drag) box.insertBefore(drag, before);
-  });
+    if (y < 120) window.scrollBy(0, -16); else if (y > window.innerHeight - 140) window.scrollBy(0, 16);
+  };
   const end = () => {
     if (!drag) return;
-    drag.classList.remove('dragging'); drag = null;
+    drag.classList.remove('dragging'); drag = null; document.body.classList.remove('noselect');
     const l = S.songListId && listById(S.songListId);
     if (l) {
       const order = [...box.querySelectorAll('.row')].map((r) => r.dataset.id);
@@ -1376,8 +1391,28 @@ async function purgeSong(id) {
     }
     renderSongs();
   };
-  box.addEventListener('pointerup', end);
-  box.addEventListener('pointercancel', end);
+  /* fingers */
+  const tMove = (e) => { if (!drag) return; e.preventDefault(); move(e.touches[0].clientY); };
+  const tEnd = () => { document.removeEventListener('touchmove', tMove); document.removeEventListener('touchend', tEnd); document.removeEventListener('touchcancel', tEnd); end(); };
+  box.addEventListener('touchstart', (e) => {
+    const h = e.target.closest && e.target.closest('.handle');
+    if (!h || drag || e.touches.length !== 1) return;
+    e.preventDefault();
+    if (!begin(h)) return;
+    document.addEventListener('touchmove', tMove, { passive: false });
+    document.addEventListener('touchend', tEnd); document.addEventListener('touchcancel', tEnd);
+  }, { passive: false });
+  /* mouse or pen */
+  const pMove = (e) => { e.preventDefault(); move(e.clientY); };
+  const pEnd = () => { window.removeEventListener('pointermove', pMove); window.removeEventListener('pointerup', pEnd); window.removeEventListener('pointercancel', pEnd); end(); };
+  box.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest && e.target.closest('.handle');
+    if (!h || drag || e.pointerType === 'touch') return;
+    e.preventDefault();
+    if (!begin(h)) return;
+    window.addEventListener('pointermove', pMove); window.addEventListener('pointerup', pEnd); window.addEventListener('pointercancel', pEnd);
+  });
+  box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.handle')) e.preventDefault(); });
 })();
 
 function openListName(list) {
@@ -1459,14 +1494,11 @@ async function lookupSongs(title, artist) {
 function openSongForm(song) {
   const f = (v, ph, type) => el('input', { type: type || 'text', value: v || '', placeholder: ph || 'Optional', autocomplete: 'off' });
   const title = f(song && song.title, 'Start typing a song name'), artist = f(song && song.artist), album = f(song && song.album), year = f(song && song.year);
-  const raga = f(song && song.raga), url = f(song && song.url, 'https://…', 'url');
+  const raga = f(song && song.raga), tempo = f(song && song.tempo, 'e.g. Medium, 96 bpm'), url = f(song && song.url, 'https://…', 'url');
   year.inputMode = 'numeric'; url.inputMode = 'url'; url.autocapitalize = 'off';
   const notes = el('textarea', { value: song ? song.notes : '', placeholder: 'Practice or performance notes' });
   const inLists = new Set(song ? listsOf(song.id).map((l) => l.id) : S.songView === 'list' && S.songListId && S.songListId !== UNLISTED ? [S.songListId] : []);
-  const listBox = el('div', { class: 'chips wrap' });
-  const drawLists = () => listBox.replaceChildren(...S.lists.map((l) => el('button', { type: 'button', class: 'chip' + (inLists.has(l.id) ? ' on' : ''),
-    'aria-pressed': inLists.has(l.id) ? 'true' : 'false', text: l.name, onclick: () => { inLists.has(l.id) ? inLists.delete(l.id) : inLists.add(l.id); drawLists(); } })));
-  drawLists();
+  const listBox = listPicker(inLists);
 
   const sug = el('div', { class: 'suggest', hidden: true }), hint = el('div', { class: 'hint' });
   let seq = 0, timer = 0, picked = false;
@@ -1501,7 +1533,7 @@ function openSongForm(song) {
     const u = url.value.trim();
     if (u && !validUrl(u)) { toast('The link should start with https://'); url.focus(); return; }
     const s = song || normSong({ id: uid(), title: t });
-    Object.assign(s, { title: t, artist: artist.value.trim(), album: album.value.trim(), year: year.value.trim(), raga: raga.value.trim(), notes: notes.value, url: u });
+    Object.assign(s, { title: t, artist: artist.value.trim(), album: album.value.trim(), year: year.value.trim(), raga: raga.value.trim(), tempo: tempo.value.trim(), notes: notes.value, url: u });
     await saveSong(s);
     if (!song) S.songs.push(s);
     for (const l of S.lists) {
@@ -1519,7 +1551,9 @@ function openSongForm(song) {
     el('div', { style: 'display:grid;grid-template-columns:2fr 1fr;gap:10px' },
       el('div', {}, el('label', { class: 'f', text: 'Film / Album' }), album),
       el('div', {}, el('label', { class: 'f', text: 'Year' }), year)),
-    el('label', { class: 'f', text: 'Raga / Scale' }), raga,
+    el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
+      el('div', {}, el('label', { class: 'f', text: 'Raga / Scale' }), raga),
+      el('div', {}, el('label', { class: 'f', text: 'Tempo' }), tempo)),
     el('label', { class: 'f', text: 'Playlists' }), listBox,
     el('label', { class: 'f', text: 'Notes' }), notes,
     el('label', { class: 'f', text: 'YouTube or Spotify link' }), url,
