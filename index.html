@@ -10,6 +10,9 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
 <title>Swar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <script>try{var t=localStorage.getItem('rv-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 :root{
@@ -289,7 +292,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 /* ───────── Constants & helpers ───────── */
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v1';   /* bump this with each release */
+const APP_VERSION = 'v2';   /* bump this with each release */
 const EMBED_CAP = 40 * 1024 * 1024;
 const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>',
@@ -1567,20 +1570,7 @@ $('#recQ').addEventListener('input', (e) => { S.recQ = e.target.value; S.recLimi
 $('#songQ').addEventListener('input', (e) => { S.songQ = e.target.value; renderSongs(); });
 window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); });
 
-function makeIcon() {
-  try {
-    const c = document.createElement('canvas'); c.width = c.height = 180;
-    const g = c.getContext('2d');
-    g.fillStyle = '#c2410c'; g.fillRect(0, 0, 180, 180);
-    g.fillStyle = '#fff'; g.font = '700 96px -apple-system,Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('स्व', 90, 98);
-    const url = c.toDataURL('image/png');
-    document.head.append(el('link', { rel: 'apple-touch-icon', href: url }), el('link', { rel: 'icon', href: url }));
-  } catch (e) {}
-}
-
 async function init() {
-  makeIcon();
   $('#pPlay').innerHTML = ICON.play;
   try { await DB.open(); }
   catch (e) {
