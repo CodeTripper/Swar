@@ -325,7 +325,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v9';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v10';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -856,11 +856,17 @@ function renderRecs() {
 }
 function openRecFilter() {
   const body = el('div', {});
+  let allTagsShown = false;
   const changed = () => { S.recLimit = 100; renderRecs(); draw(); };
   const draw = () => {
     const recs = liveRecs(), counts = new Map();
     for (const r of recs) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
-    const tags = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+    const byUse = (a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b);
+    const selT = [...counts.keys()].filter((t) => S.recTags.has(t)).sort(byUse);
+    let restT = [...counts.keys()].filter((t) => !S.recTags.has(t)).sort(byUse);
+    const hiddenT = allTagsShown ? 0 : Math.max(0, restT.length - TAG_LIMIT);
+    if (hiddenT) restT = restT.slice(0, TAG_LIMIT);
+    const tags = [...selT, ...restT];
     const n = recs.filter(recMatches).length, nStar = recs.filter((r) => r.star).length;
     const one = (opts, cur, pick) => el('div', { class: 'chips wrap' }, opts.map(([v, label]) => el('button', { type: 'button',
       class: 'chip' + (v === cur ? ' on' : ''), 'aria-pressed': v === cur ? 'true' : 'false', text: label, onclick: () => { pick(v); changed(); } })));
@@ -880,6 +886,7 @@ function openRecFilter() {
           onclick: () => { S.recStar = !S.recStar; changed(); } }) : null,
         tags.map((t) => el('button', { type: 'button', class: 'chip' + (S.recTags.has(t) ? ' on' : ''), 'aria-pressed': S.recTags.has(t) ? 'true' : 'false',
           onclick: () => { S.recTags.has(t) ? S.recTags.delete(t) : S.recTags.add(t); changed(); } }, t, el('span', { class: 'n', text: counts.get(t) }))),
+        hiddenT ? el('button', { type: 'button', class: 'chip ghost', text: `+ ${hiddenT} more`, onclick: () => { allTagsShown = true; draw(); } }) : null,
         !tags.length && !nStar ? el('span', { class: 'muted', text: 'No tags in use yet.' }) : null),
       el('div', { style: 'display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px' },
         el('button', { class: 'btn', disabled: !recFilterCount(), text: 'Clear', 'aria-label': 'Clear filters', onclick: () => { clearRecFilters(); changed(); } }),
@@ -1025,15 +1032,34 @@ function probeDuration(blob) {
     a.src = url;
   });
 }
+/* Selected tags come first. The box searches the rest and creates a tag when nothing matches;
+   with many tags only the most used are shown until "more" is tapped or something is typed. */
+const TAG_LIMIT = 12;
 function tagPicker(selected) {
-  const box = el('div', { class: 'chips wrap' });
-  const input = el('input', { type: 'text', placeholder: 'New tag, e.g. teacher’s name', autocomplete: 'off', enterKeyHint: 'done' });
+  const box = el('div', { class: 'chips wrap', style: 'margin-top:6px' });
+  const input = el('input', { type: 'text', placeholder: 'Search or add a tag', autocomplete: 'off', enterKeyHint: 'done', 'aria-label': 'Search or add a tag' });
+  const addBtn = el('button', { type: 'button', class: 'btn', text: 'Add' });
+  const counts = new Map();
+  for (const r of liveRecs()) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
+  let showAll = false;
   const draw = () => {
-    const tags = allTags();
-    for (const t of selected) if (!tags.includes(t)) tags.push(t);
-    box.replaceChildren(...tags.map((t) => el('button', { type: 'button', class: 'chip' + (selected.has(t) ? ' on' : ''),
-      'aria-pressed': selected.has(t) ? 'true' : 'false', text: t,
-      onclick: () => { selected.has(t) ? selected.delete(t) : selected.add(t); draw(); } })));
+    const raw = input.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase();
+    const all = allTags();
+    for (const t of selected) if (!all.includes(t)) all.push(t);
+    const exact = all.find((t) => t.toLowerCase() === q);
+    const sel = all.filter((t) => selected.has(t));
+    let rest = all.filter((t) => !selected.has(t)).sort((x, y) => (counts.get(y) || 0) - (counts.get(x) || 0) || x.localeCompare(y));
+    if (q) rest = rest.filter((t) => t.toLowerCase().includes(q));
+    const hidden = !q && !showAll ? Math.max(0, rest.length - TAG_LIMIT) : 0;
+    if (hidden) rest = rest.slice(0, TAG_LIMIT);
+    const chip = (t) => el('button', { type: 'button', class: 'chip' + (selected.has(t) ? ' on' : ''), 'aria-pressed': selected.has(t) ? 'true' : 'false', text: t,
+      onclick: () => { selected.has(t) ? selected.delete(t) : selected.add(t); input.value = ''; draw(); } });
+    setKids(box, sel.map(chip), rest.map(chip),
+      hidden ? el('button', { type: 'button', class: 'chip ghost', text: `+ ${hidden} more`, onclick: () => { showAll = true; draw(); } }) : null,
+      q && !rest.length && !exact ? el('span', { class: 'muted', style: 'align-self:center', text: `No tag like that yet. Tap Add to create “${raw}”.` }) : null,
+      !q && !sel.length && !rest.length ? el('span', { class: 'muted', text: 'No tags yet. Type one above.' }) : null);
+    addBtn.disabled = !q || (!!exact && selected.has(exact));
+    addBtn.textContent = exact ? 'Select' : 'Add';
   };
   const add = () => {
     const v = input.value.trim().replace(/\s+/g, ' '); if (!v) return;
@@ -1042,10 +1068,11 @@ function tagPicker(selected) {
     if (!existing) { S.tags.push(tag); saveTags().catch(() => {}); }
     selected.add(tag); input.value = ''; draw();
   };
+  input.addEventListener('input', draw);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  addBtn.onclick = add;
   draw();
-  return el('div', {}, box, el('div', { style: 'display:flex;gap:8px;margin-top:6px' }, input,
-    el('button', { type: 'button', class: 'btn', text: 'Add', onclick: add })));
+  return el('div', {}, el('div', { style: 'display:flex;gap:8px' }, input, addBtn), box);
 }
 
 /* opt: {rec} to edit · {files:[File]} to import · {blob, duration} from the microphone */
