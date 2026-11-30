@@ -53,8 +53,9 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .top h1:not(.sr){flex:1}
 .lname{flex:1;min-width:0;font-size:18px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .updbar{display:flex;align-items:center;max-width:1100px;margin:0 auto 8px;background:#f59e0b;color:#1c1917;border-radius:12px;font-size:14px;font-weight:600}
-.updbar #updGo{flex:1;min-width:0;min-height:42px;text-align:left;padding:0 12px;color:inherit}
-.updbar #updX{flex:none;width:42px;height:42px;color:inherit;font-size:15px}
+.updbar button:first-child{flex:1;min-width:0;min-height:42px;text-align:left;padding:6px 12px;color:inherit;font-weight:inherit}
+.updbar button:last-child{flex:none;width:42px;height:42px;color:inherit;font-size:15px}
+.updbar.bk{background:var(--accent-soft);color:var(--text);border:1px solid var(--accent)}
 .ver{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 4px;color:var(--muted);font-size:14px;flex:none}
 .vdot{width:11px;height:11px;border-radius:50%;background:var(--muted);opacity:.5}
 .vdot.ok{background:#16a34a;opacity:1}
@@ -225,6 +226,10 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
     <button id="updGo"></button>
     <button id="updX" aria-label="Hide this message">✕</button>
   </div>
+  <div class="updbar bk" id="bkBar" hidden>
+    <button id="bkGo"></button>
+    <button id="bkX" aria-label="Hide this message">✕</button>
+  </div>
   <div class="top-row">
     <span class="vicon" id="viewIcon" aria-hidden="true"></span>
     <h1 id="viewTitle" class="sr">Recordings</h1>
@@ -334,7 +339,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v14';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v15';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -469,7 +474,7 @@ const DB = {
 
 /* ───────── State ───────── */
 const S = {
-  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new', recSort: 'new', density: 'compact' }, listSort: 'new', audioIds: new Set(),
+  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new', recSort: 'new', density: 'compact', remind: 'day' }, backupInfo: { last: 0, sig: '' }, backupSig: '', bkDue: false, bkHidden: false, listSort: 'new', audioIds: new Set(),
   tab: 'recs', recQ: '', recTags: new Set(), recStar: false, recFrom: '', recTo: '', recLen: 'any', recSort: 'new', raagTags: [], raagHues: {}, recLimit: 100, songQ: '', songView: 'home', songListId: null, openSong: null,
   cur: null, update: { status: 'idle' }, updHidden: '', backupFile: null, backupNote: '', linkReport: null
 };
@@ -580,7 +585,10 @@ async function loadAll() {
   S.tags = Array.isArray(tg) ? tg.map(str) : [...PRESET_TAGS, ...((await DB.get('meta', 'customTags')) || []).map(str)];
   const st = (await DB.get('meta', 'settings')) || {};
   S.settings = { theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'system', autoplay: st.autoplay !== false, listSort: st.listSort === 'az' ? 'az' : 'new',
-    recSort: ['new', 'old', 'title', 'long'].includes(st.recSort) ? st.recSort : 'new', density: st.density === 'roomy' ? 'roomy' : 'compact' };
+    recSort: ['new', 'old', 'title', 'long'].includes(st.recSort) ? st.recSort : 'new', density: st.density === 'roomy' ? 'roomy' : 'compact',
+    remind: ['off', 'day', 'week', 'month'].includes(st.remind) ? st.remind : 'day' };
+  const bi = (await DB.get('meta', 'backupInfo')) || {};
+  S.backupInfo = { last: Number(bi.last) || 0, sig: str(bi.sig) };
   S.recSort = S.settings.recSort;
   const rt = await DB.get('meta', 'raagTags');
   S.raagTags = Array.isArray(rt) ? rt.map(str) : S.tags.filter((t) => RAAG_PRESETS.includes(t));
@@ -1009,14 +1017,14 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 /* Must be called directly from a tap: iOS refuses the share sheet otherwise. */
-function shareFile(file, hint, text) {
+function shareFile(file, hint, text, onDone) {
   let can = false; const data = { files: [file] };
   try { can = !!(navigator.canShare && navigator.canShare(data)); } catch (e) {}
   if (can && text) { try { if (navigator.canShare({ files: [file], text })) data.text = text; } catch (e) {} }
-  if (!can) { download(file); toast('Sharing is not available here, so the file was downloaded instead.'); return; }
-  navigator.share(data).catch((e) => {
+  if (!can) { download(file); toast('Sharing is not available here, so the file was downloaded instead.'); if (onDone) onDone(); return; }
+  navigator.share(data).then(() => { if (onDone) onDone(); }).catch((e) => {
     if (e && e.name === 'AbortError') return;
-    download(file); toast('Could not open the share sheet, so the file was downloaded instead.');
+    download(file); toast('Could not open the share sheet, so the file was downloaded instead.'); if (onDone) onDone();
   });
   if (hint) toast(hint);
 }
@@ -1595,7 +1603,37 @@ function fromB64(b64) {
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   return u.buffer;
 }
-const prepareBackup = safe(async () => {
+/* A fingerprint of everything a backup holds (listening positions left out), to tell whether the
+   library has changed since the last backup. */
+function backupSig() {
+  const data = JSON.stringify([liveRecs().map((r) => { const x = normRec(r); delete x.pos; return x; }), liveSongs().map(normSong), S.lists, allTags(), S.raagTags]);
+  let x = 2166136261;
+  for (let i = 0; i < data.length; i++) x = Math.imul(x ^ data.charCodeAt(i), 16777619);
+  return (x >>> 0).toString(36) + ':' + data.length;
+}
+function ago(t) {
+  const days = Math.floor((dayStart(toYMD(Date.now())) - dayStart(toYMD(t))) / 864e5);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 60 ? `${days} days ago` : 'on ' + fmtDate(t);
+}
+function markBackedUp() {
+  S.backupInfo = { last: Date.now(), sig: S.backupSig || backupSig() };
+  DB.put('meta', 'backupInfo', S.backupInfo).catch(() => {});
+  S.bkDue = false; syncBkBar(); renderSettings();
+}
+function syncBkBar() {
+  $('#bkBar').hidden = !(S.bkDue && !S.bkHidden);
+  $('#bkGo').textContent = S.backupInfo.last ? `Last backup was ${ago(S.backupInfo.last)}. Tap to back up now.` : 'Your library is not backed up yet. Tap to back up.';
+}
+/* The file is built before the bar appears, so that the tap can open the share sheet straight away. */
+const checkReminder = safe(async () => {
+  const every = { day: 864e5, week: 6048e5, month: 2592e6 }[S.settings.remind];
+  const due = !!every && Date.now() - S.backupInfo.last > every && backupSig() !== S.backupInfo.sig;
+  if (due && !S.bkHidden && S.backupSig !== backupSig()) await buildBackup();
+  S.bkDue = due; syncBkBar();
+});
+const prepareBackup = safe(async () => { await buildBackup(); renderSettings(); });
+async function buildBackup() {
+  const sig = backupSig();
   const data = { app: 'Swar', format: 1, exportedAt: new Date().toISOString(),
     recs: liveRecs().map((r) => normRec(r)), songs: liveSongs().map((s) => normSong(s)),
     lists: S.lists, tags: allTags(), raagTags: S.raagTags, raagHues: S.raagHues, embedded: {} };
@@ -1610,8 +1648,8 @@ const prepareBackup = safe(async () => {
   const name = `Swar-backup-${new Date().toISOString().slice(0, 10)}.json`;
   S.backupFile = new File([JSON.stringify(data)], name, { type: 'application/json' });
   S.backupNote = skipped.length ? `${skipped.length} in-app clip(s) were too large to include: ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}. Use “Share audio” on those to save them to Files.` : '';
-  renderSettings();
-});
+  S.backupSig = sig;
+}
 
 let pendingImport = null;
 $('#fileJson').addEventListener('change', safe(async (e) => {
@@ -1649,7 +1687,8 @@ async function applyBackup(d) {
   }
   for (const r of recs) if (r.source === 'sample' && SAMPLES[r.sampleKey]) await DB.put('audio', r.id, { buf: SAMPLES[r.sampleKey](), mime: 'audio/wav' });
   await loadAll();
-  clearRecFilters(); S.songView = 'home'; S.songListId = null; S.openSong = null; S.backupFile = null; S.linkReport = null;
+  clearRecFilters(); S.songView = 'home'; S.songListId = null; S.openSong = null; S.backupFile = null; S.backupSig = ''; S.linkReport = null;
+  S.backupInfo = { last: Date.now(), sig: backupSig() }; await DB.put('meta', 'backupInfo', S.backupInfo); S.bkDue = false; syncBkBar();
   renderAll();
   const linked = liveRecs().filter((r) => S.audioIds.has(r.id)).length;
   toast(`Library restored. ${linked} of ${liveRecs().length} recordings have audio on this device.`, { ms: 6000 });
@@ -1744,14 +1783,19 @@ function renderSettings() {
     el('p', { text: `${recs.length} recordings, ${liveSongs().length} songs, ${S.lists.length} playlists. ${storageLine}` })));
 
   gen.push(el('div', { class: 'card' },
+    el('h3', { text: 'Backup reminder' }),
+    el('p', { text: (S.backupInfo.last ? `Last backup: ${ago(S.backupInfo.last)}. ` : 'No backup made on this device yet. ')
+      + 'When the library has changed and a backup is due, a bar at the top offers to save one. It cannot save by itself.' }),
+    seg([['off', 'Off'], ['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']], S.settings.remind, (v) => { S.settings.remind = v; S.bkHidden = false; checkReminder(); })));
+  gen.push(el('div', { class: 'card', id: 'bkCard' },
     el('h3', { text: '1 · Export backup' }),
     el('p', { text: 'A small file with every title, tag, note, loop point, song and playlist. Audio you imported is not inside it — keep those originals in one iCloud Drive folder. Clips recorded inside the app are included.' }),
     S.backupFile
       ? el('div', {},
           el('div', { class: 'banner', text: `Backup ready: ${S.backupFile.name} (${fmtSize(S.backupFile.size)}).` + (S.backupNote ? ' ' + S.backupNote : '') }),
           el('div', { class: 'btnrow' },
-            el('button', { class: 'btn primary', text: 'Save to Files / iCloud Drive', onclick: () => shareFile(S.backupFile, 'Choose “Save to Files”, then iCloud Drive.') }),
-            el('button', { class: 'btn', text: 'Download instead', onclick: () => { download(S.backupFile); toast('Backup downloaded.'); } })))
+            el('button', { class: 'btn primary', text: 'Save to Files / iCloud Drive', onclick: () => shareFile(S.backupFile, 'Choose “Save to Files”, then iCloud Drive.', null, markBackedUp) }),
+            el('button', { class: 'btn', text: 'Download instead', onclick: () => { download(S.backupFile); toast('Backup downloaded.'); markBackedUp(); } })))
       : el('button', { class: 'btn primary', text: 'Prepare backup', onclick: prepareBackup })));
 
   gen.push(el('div', { class: 'card' },
@@ -1893,6 +1937,13 @@ for (const b of document.querySelectorAll('nav.tabs button')) b.onclick = () => 
 const showUpdCard = () => { const c = document.getElementById('updCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 $('#viewVer').onclick = showUpdCard;
 $('#updGo').onclick = () => { closeSheet(true); $('#pOverlay').hidden = true; if (S.tab !== 'settings') setTab('settings'); setTimeout(showUpdCard, 60); };
+$('#bkGo').onclick = () => {
+  if (S.backupFile && S.backupSig === backupSig()) { shareFile(S.backupFile, 'Choose “Save to Files”, then iCloud Drive.', null, markBackedUp); return; }
+  closeSheet(true); $('#pOverlay').hidden = true; if (S.tab !== 'settings') setTab('settings');
+  prepareBackup().then(() => { const c = document.getElementById('bkCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+};
+$('#bkX').onclick = () => { S.bkHidden = true; syncBkBar(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminder(); });
 $('#updX').onclick = () => { S.updHidden = S.update.version || ''; syncHeader(); };
 $('#addBtn').onclick = () => (S.tab !== 'songs' ? openAddRec() : S.songView === 'home' ? openListName(null) : openSongForm(null));
 $('#recQ').addEventListener('input', (e) => { S.recQ = e.target.value; S.recLimit = 100; renderRecs(); });
@@ -1909,8 +1960,10 @@ async function init() {
     $('#storeWarn').hidden = false;
   }
   try {
-    if (!(await DB.get('meta', 'seeded'))) await seed();
+    const fresh = !(await DB.get('meta', 'seeded'));
+    if (fresh) await seed();
     await loadAll();
+    if (fresh) { S.backupInfo = { last: 0, sig: backupSig() }; await DB.put('meta', 'backupInfo', S.backupInfo); }   /* samples alone need no backup */
   } catch (e) {
     console.error(e);
     $('#storeWarn').textContent = 'The library could not be read: ' + errMsg(e);
@@ -1921,6 +1974,7 @@ async function init() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline cache not installed', e));
   }
+  checkReminder();
   if (navigator.onLine !== false) setTimeout(() => checkUpdate(false), 3000);
 }
 init();
