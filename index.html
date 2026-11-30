@@ -326,7 +326,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v11';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v12';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -494,7 +494,7 @@ function normRec(r) {
 }
 function normSong(s) {
   return { id: str(s.id) || uid(), title: str(s.title) || 'Untitled', artist: str(s.artist), album: str(s.album),
-    year: str(s.year), raga: str(s.raga), tempo: str(s.tempo), notes: str(s.notes), url: str(s.url), created: Number(s.created) || Date.now() };
+    year: str(s.year), raga: str(s.raga), tempo: str(s.tempo), genre: str(s.genre), notes: str(s.notes), url: str(s.url), created: Number(s.created) || Date.now() };
 }
 
 /* ───────── Synthesised sample audio ───────── */
@@ -1219,7 +1219,7 @@ function songsShown() {
   if (q) {
     const words = q.split(/\s+/);
     arr = arr.filter((s) => {
-      const hay = [s.title, s.artist, s.album, s.year, s.raga, s.tempo, s.notes, s.url, listsOf(s.id).map((x) => x.name).join(' ')].join(' ').toLowerCase();
+      const hay = [s.title, s.artist, s.album, s.year, s.raga, s.tempo, s.genre, s.notes, s.url, listsOf(s.id).map((x) => x.name).join(' ')].join(' ').toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   }
@@ -1227,7 +1227,7 @@ function songsShown() {
 }
 function songText(s) {
   return ['🎵 *' + s.title + '*', s.artist && 'Singer: ' + s.artist, s.album && 'Film/Album: ' + s.album + (s.year ? ` (${s.year})` : ''),
-    s.raga && 'Raga/Scale: ' + s.raga, s.tempo && 'Tempo: ' + s.tempo, s.notes && 'Notes: ' + s.notes, validUrl(s.url)].filter(Boolean).join('\n');
+    s.raga && 'Raga/Scale: ' + s.raga, s.tempo && 'Tempo: ' + s.tempo, s.genre && 'Genre: ' + s.genre, s.notes && 'Notes: ' + s.notes, validUrl(s.url)].filter(Boolean).join('\n');
 }
 function syncHeader() {
   const t = S.tab, l = S.songListId && listById(S.songListId);
@@ -1302,7 +1302,7 @@ function renderSongs() {
   }
   box.replaceChildren(...shown.map((s, i) => {
     const open = S.openSong === s.id, url = validUrl(s.url);
-    const sub = [s.artist, s.album && s.album + (s.year ? ` (${s.year})` : ''), s.raga, s.tempo].filter(Boolean).join(' · ');
+    const sub = [s.artist, s.album && s.album + (s.year ? ` (${s.year})` : ''), s.raga, s.tempo, s.genre].filter(Boolean).join(' · ');
     let detail = null;
     if (open) {
       const ta = el('textarea', { value: s.notes, placeholder: 'Practice or performance notes', 'aria-label': 'Notes' });
@@ -1471,7 +1471,7 @@ async function lookupSongs(title, artist) {
   let items = [], errors = 0;
   try {
     const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=IN&limit=8&term=' + encodeURIComponent([title, artist].filter(Boolean).join(' ')));
-    items = (d.results || []).filter((r) => r.trackName).map((r) => ({ title: r.trackName, artist: str(r.artistName), album: cleanAlbum(r.collectionName), year: str(r.releaseDate).slice(0, 4) }));
+    items = (d.results || []).filter((r) => r.trackName).map((r) => ({ title: r.trackName, artist: str(r.artistName), album: cleanAlbum(r.collectionName), year: str(r.releaseDate).slice(0, 4), genre: str(r.primaryGenreName) }));
   } catch (e) { errors++; }
   if (!items.length) {
     try {
@@ -1493,7 +1493,7 @@ async function lookupSongs(title, artist) {
 
 function openSongForm(song) {
   const f = (v, ph, type) => el('input', { type: type || 'text', value: v || '', placeholder: ph || 'Optional', autocomplete: 'off' });
-  const title = f(song && song.title, 'Start typing a song name'), artist = f(song && song.artist), album = f(song && song.album), year = f(song && song.year);
+  const title = f(song && song.title, 'Start typing a song name'), artist = f(song && song.artist), album = f(song && song.album), year = f(song && song.year), genre = f(song && song.genre, 'e.g. Bollywood, Ghazal');
   const raga = f(song && song.raga), tempo = f(song && song.tempo, 'e.g. Medium, 96 bpm'), url = f(song && song.url, 'https://…', 'url');
   year.inputMode = 'numeric'; url.inputMode = 'url'; url.autocapitalize = 'off';
   const notes = el('textarea', { value: song ? song.notes : '', placeholder: 'Practice or performance notes' });
@@ -1518,7 +1518,7 @@ function openSongForm(song) {
     hint.textContent = 'Tap a match to fill in the details.';
     sug.replaceChildren(...r.items.map((it) => el('button', { type: 'button', onclick: () => {
       picked = true; seq++;
-      title.value = it.title; artist.value = it.artist; album.value = it.album; year.value = it.year;
+      title.value = it.title; artist.value = it.artist; album.value = it.album; year.value = it.year; if (it.genre) genre.value = it.genre;
       sug.hidden = true; hint.textContent = 'Filled in from lookup. Edit anything that is wrong.';
     } }, el('div', { style: 'font-weight:600', text: it.title }),
       el('div', { class: 'muted', text: [it.artist, it.album, it.year].filter(Boolean).join(' · ') }))));
@@ -1533,7 +1533,7 @@ function openSongForm(song) {
     const u = url.value.trim();
     if (u && !validUrl(u)) { toast('The link should start with https://'); url.focus(); return; }
     const s = song || normSong({ id: uid(), title: t });
-    Object.assign(s, { title: t, artist: artist.value.trim(), album: album.value.trim(), year: year.value.trim(), raga: raga.value.trim(), tempo: tempo.value.trim(), notes: notes.value, url: u });
+    Object.assign(s, { title: t, artist: artist.value.trim(), album: album.value.trim(), year: year.value.trim(), raga: raga.value.trim(), tempo: tempo.value.trim(), genre: genre.value.trim(), notes: notes.value, url: u });
     await saveSong(s);
     if (!song) S.songs.push(s);
     for (const l of S.lists) {
@@ -1548,8 +1548,9 @@ function openSongForm(song) {
   openSheet(song ? 'Edit song' : 'Add a song', el('div', {},
     el('label', { class: 'f', text: 'Song title' }), title, sug, hint,
     el('label', { class: 'f', text: 'Artist / Singer' }), artist,
+    el('label', { class: 'f', text: 'Film / Album' }), album,
     el('div', { style: 'display:grid;grid-template-columns:2fr 1fr;gap:10px' },
-      el('div', {}, el('label', { class: 'f', text: 'Film / Album' }), album),
+      el('div', {}, el('label', { class: 'f', text: 'Genre' }), genre),
       el('div', {}, el('label', { class: 'f', text: 'Year' }), year)),
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
       el('div', {}, el('label', { class: 'f', text: 'Raga / Scale' }), raga),
