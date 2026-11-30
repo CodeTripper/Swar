@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Swar">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
 <title>Swar</title>
@@ -19,17 +20,17 @@
   --bg:#ffffff; --surface:#f5f5f4; --line:#e7e5e4; --text:#1c1917; --muted:#78716c;
   --accent:#c2410c; --accent-soft:#fff1e8; --on-accent:#ffffff; --danger:#b91c1c;
   --sab:env(safe-area-inset-bottom,0px); --sat:env(safe-area-inset-top,0px);
-  --tab-h:58px; color-scheme:light; --pS:75%; --pB:90%; --pF:24%;
+  --tab-h:58px; color-scheme:only light; --pS:75%; --pB:90%; --pF:24%;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0e0e10; --surface:#1a1a1d; --line:#2a2a2e; --text:#f5f5f4; --muted:#a8a29e;
-    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark; --pS:40%; --pB:23%; --pF:84%;
+    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:only dark; --pS:40%; --pB:23%; --pF:84%;
   }
 }
 :root[data-theme="dark"]{
     --bg:#0e0e10; --surface:#1a1a1d; --line:#2a2a2e; --text:#f5f5f4; --muted:#a8a29e;
-    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:dark; --pS:40%; --pB:23%; --pF:84%;
+    --accent:#fb923c; --accent-soft:#2b1a0e; --on-accent:#1c1917; --danger:#f87171; color-scheme:only dark; --pS:40%; --pB:23%; --pF:84%;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -333,7 +334,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v13';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v14';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -482,8 +483,20 @@ function saveSettings() {
   try { localStorage.setItem('rv-theme', S.settings.theme); } catch (e) {}
   return DB.put('meta', 'settings', S.settings);
 }
+/* Some Android browsers darken a light page by themselves, which turns the orange buttons dark red while
+   icons stay bright. Chrome's documented test for that: a light-scheme "canvas" colour that is not white. */
+function browserForcesDark() {
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:none;background-color:canvas;color-scheme:light';
+    document.body.append(d);
+    const c = getComputedStyle(d).backgroundColor; d.remove();
+    return c !== 'rgb(255, 255, 255)' && c !== 'rgba(0, 0, 0, 0)' && c !== '';
+  } catch (e) { return false; }
+}
 function applyTheme() {
-  const t = S.settings.theme, root = document.documentElement;
+  let t = S.settings.theme; const root = document.documentElement;
+  if (t === 'system' && browserForcesDark()) t = 'dark';   /* use the app's own dark colours instead */
   if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
   const m = document.querySelectorAll('meta[name=theme-color]');
   if (m.length > 1) { m[0].content = t === 'dark' ? '#0e0e10' : '#ffffff'; m[1].content = t === 'light' ? '#ffffff' : '#0e0e10'; }
