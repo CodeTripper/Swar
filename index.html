@@ -86,6 +86,27 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var
 .mhead{grid-column:1/-1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 4px 0}
 input[type=date]{width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);-webkit-appearance:none;appearance:none;text-align:left}
 .chip svg{width:15px;height:15px}
+.gcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);min-width:0}
+.gcard .rrow{border:0;border-radius:0}
+.gcard.open>.rrow{background:var(--surface)}
+.prow{display:flex;align-items:center;gap:4px;padding:0 10px 0 4px;border-top:1px solid var(--line);min-height:46px;background:var(--bg)}
+.prow.dragging{background:var(--accent-soft);position:relative;z-index:2}
+.prow .handle{width:30px;height:46px;margin:0}
+.pplay{flex:none;width:40px;height:46px;display:inline-flex;align-items:center;justify-content:center}
+.round.xs{width:26px;height:26px}
+.round.xs svg{width:13px;height:13px}
+.pbody{flex:1;min-width:0;display:flex!important;align-items:center;gap:8px;min-height:46px;text-align:left}
+.pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.prow.playing .pt{color:var(--accent);font-weight:600}
+.gfoot{border-top:1px solid var(--line);padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rrow.sel{width:100%;text-align:left}
+.rrow.sel.on{border-color:var(--accent);background:var(--accent-soft)}
+.chk{border:1.5px solid var(--muted);color:var(--on-accent)}
+.chk.fill{border-color:transparent}
+#selBar{position:fixed;left:10px;right:10px;bottom:calc(var(--tab-h) + var(--sab) + 8px);z-index:9;max-width:700px;margin:0 auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#selN{font-weight:600;font-size:14px;flex:none}
+#selBar .btn{padding:0 12px}
 .lname .n{font-weight:400;color:var(--muted);font-size:15px;margin-left:8px}
 .chips{padding-top:2px!important}
 .top h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
@@ -259,6 +280,11 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
   <section id="vSettings" hidden></section>
 </main>
 
+<div id="selBar" hidden>
+  <span id="selN"></span>
+  <div class="btnrow" id="selBtns"></div>
+</div>
+
 <nav class="tabs">
   <button data-tab="recs" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Recordings</button>
   <button data-tab="songs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h11M4 11h11M4 16h6"/><circle cx="16.5" cy="17.5" r="2.5"/><path d="M19 17.5V8l2 1"/></svg>Songs</button>
@@ -272,6 +298,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
     <div class="sheet-head"><input type="text" id="pTitle" class="titleIn" aria-label="Recording title, tap to rename" autocomplete="off" enterkeyhint="done"><button class="x" id="pClose" aria-label="Close">✕</button></div>
     <div class="muted" id="pMeta"></div>
     <div class="tags" id="pTags"></div>
+    <div class="count" id="pGroup" hidden></div>
 
     <div id="pHasAudio">
       <div class="scrub">
@@ -339,7 +366,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 const PRESET_TAGS = ['Yaman Raag','Pahari','Bihaag','Bilawal','Thumri','To Learn','Reference','With Tabla','With Music'];
 const RAAG_PRESETS = ['Yaman Raag', 'Pahari', 'Bihaag', 'Bilawal'];
 const DEFAULT_LISTS = ['Bhajan','Ghazal','Concert','Practice','Competition'];
-const APP_VERSION = 'v15';   /* bump this with each release; the update check compares this line */
+const APP_VERSION = 'v16';   /* bump this with each release; the update check compares this line */
 const SW_CACHE = 'riyazvault-v1';   /* must match CACHE in sw.js */
 const UNLISTED = '__unlisted', UNLISTED_NAME = 'Unlisted';   /* built-in list: songs that are in no playlist */
 const EMBED_CAP = 40 * 1024 * 1024;
@@ -351,6 +378,7 @@ const ICON = {
   grip: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/></svg>'
 };
 const $ = (s) => document.querySelector(s);
@@ -474,7 +502,7 @@ const DB = {
 
 /* ───────── State ───────── */
 const S = {
-  recs: [], songs: [], lists: [], tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new', recSort: 'new', density: 'compact', remind: 'day' }, backupInfo: { last: 0, sig: '' }, backupSig: '', bkDue: false, bkHidden: false, listSort: 'new', audioIds: new Set(),
+  recs: [], songs: [], lists: [], groups: [], openGroup: null, playGroup: null, sel: null, selFor: null, dragging: false, tags: [], settings: { theme: 'system', autoplay: true, listSort: 'new', recSort: 'new', density: 'compact', remind: 'day' }, backupInfo: { last: 0, sig: '' }, backupSig: '', bkDue: false, bkHidden: false, listSort: 'new', audioIds: new Set(),
   tab: 'recs', recQ: '', recTags: new Set(), recStar: false, recFrom: '', recTo: '', recLen: 'any', recSort: 'new', raagTags: [], raagHues: {}, recLimit: 100, songQ: '', songView: 'home', songListId: null, openSong: null,
   cur: null, update: { status: 'idle' }, updHidden: '', backupFile: null, backupNote: '', linkReport: null
 };
@@ -483,6 +511,22 @@ const liveSongs = () => S.songs.filter((s) => !s.deleted);
 const saveRec = (r) => DB.put('recs', r.id, r);
 const saveSong = (s) => DB.put('songs', s.id, s);
 const saveLists = () => DB.put('meta', 'lists', S.lists);
+/* Groups: several recordings shown as one item with its parts nested. The recordings themselves are untouched. */
+const saveGroups = () => DB.put('meta', 'groups', S.groups);
+const groupOfRec = (id) => S.groups.find((g) => g.partIds.includes(id));
+const partsOf = (g) => g.partIds.map((id) => S.recs.find((r) => r.id === id && !r.deleted)).filter(Boolean);
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+function pruneGroups() {
+  const ids = new Set(S.recs.map((r) => r.id)); let changed = false;
+  for (const g of S.groups) { const n = g.partIds.filter((id) => ids.has(id)); if (n.length !== g.partIds.length) { g.partIds = n; changed = true; } }
+  const keep = S.groups.filter((g) => g.partIds.length);
+  if (keep.length !== S.groups.length) { S.groups = keep; changed = true; }
+  return changed;
+}
+function partTitle(r, g) {
+  if (r.title.toLowerCase().startsWith(g.name.toLowerCase())) { const rest = r.title.slice(g.name.length).replace(/^[\s\-–—:·_.,|/]+/, ''); if (rest) return rest; }
+  return r.title;
+}
 const saveTags = () => DB.put('meta', 'tags', S.tags).then(() => DB.put('meta', 'raagTags', S.raagTags));
 function saveSettings() {
   try { localStorage.setItem('rv-theme', S.settings.theme); } catch (e) {}
@@ -594,12 +638,15 @@ async function loadAll() {
   S.raagTags = Array.isArray(rt) ? rt.map(str) : S.tags.filter((t) => RAAG_PRESETS.includes(t));
   const rh = await DB.get('meta', 'raagHues');
   S.raagHues = rh && typeof rh === 'object' ? rh : {};
+  S.groups = ((await DB.get('meta', 'groups')) || []).filter((g) => g && Array.isArray(g.partIds)).map((g) => ({ id: str(g.id) || uid(), name: str(g.name) || 'Group',
+    partIds: g.partIds.map(str), star: !!g.star, created: Number(g.created) || Date.now(), lastPart: g.lastPart ? str(g.lastPart) : null }));
   S.listSort = S.settings.listSort;   /* the Songs screen starts from the default each time the app opens */
   applyTheme();
   /* finish deletions that were pending when the app was last closed */
   for (const r of S.recs.filter((x) => x.deleted)) await purgeRec(r.id);
   for (const s of S.songs.filter((x) => x.deleted)) await purgeSong(s.id);
   S.audioIds = new Set(await DB.keys('audio'));
+  if (pruneGroups()) await saveGroups();
 }
 
 /* ───────── Player ───────── */
@@ -636,12 +683,13 @@ function persistPos(force) {
   if (isFinite(audio.currentTime)) r.pos = audio.currentTime;
   saveRec(r).catch(() => {});
 }
-async function loadRec(id, autoplay) {
+async function loadRec(id, autoplay, keepSeq) {
   const r = S.recs.find((x) => x.id === id);
   if (!r) return;
   if (S.cur && S.cur.id === id && curBlob) { if (autoplay && audio.paused) audio.play().catch(() => {}); return; }
   persistPos(true);
   audio.pause();
+  if (!keepSeq) S.playGroup = null;   /* playing something else ends a group's play-through */
   S.cur = r; curBlob = null;
   if (curUrl) { URL.revokeObjectURL(curUrl); curUrl = null; }
   const a = await DB.get('audio', id);
@@ -686,7 +734,15 @@ audio.addEventListener('pause', () => { persistPos(true); updatePlayer(); render
 audio.addEventListener('ended', () => {
   const r = S.cur; if (!r) return;
   if (abActive(r)) { audio.currentTime = r.loopA; audio.play().catch(() => {}); return; }
-  r.pos = 0; saveRec(r).catch(() => {}); updatePlayer(); renderRecs();
+  r.pos = 0; saveRec(r).catch(() => {});
+  const g = S.playGroup && S.groups.find((x) => x.id === S.playGroup);
+  if (g) {
+    const parts = partsOf(g).filter((x) => S.audioIds.has(x.id)), i = parts.findIndex((x) => x.id === r.id), next = i >= 0 ? parts[i + 1] : null;
+    g.lastPart = next ? next.id : null; saveGroups().catch(() => {});
+    if (next) { next.pos = 0; loadRec(next.id, true, true).then(() => { updatePlayer(); renderRecs(); }).catch(() => {}); return; }
+    S.playGroup = null;
+  }
+  updatePlayer(); renderRecs();
 });
 audio.addEventListener('error', () => { if (S.cur && curBlob && audio.src === curUrl) toast('This audio format could not be played on this device.'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) persistPos(true); });
@@ -713,6 +769,13 @@ function updatePlayer() {
   if (document.activeElement !== $('#pTitle')) $('#pTitle').value = r.title;
   $('#pMeta').textContent = [fmtDate(r.created), r.raag && 'Raag ' + r.raag, r.taal && 'Taal ' + r.taal].filter(Boolean).join(' · ');
   $('#pTags').replaceChildren(...r.tags.map((t) => el('span', { class: 'tag', text: t })));
+  const pg = groupOfRec(r.id);
+  $('#pGroup').hidden = !pg;
+  if (pg) setKids($('#pGroup'), el('span', { text: `Part of “${pg.name}”` }), el('button', { class: 'btn small', text: 'Remove from group', onclick: () => {
+    const before = pg.partIds.slice(), idx = S.groups.indexOf(pg);
+    pg.partIds = pg.partIds.filter((x) => x !== r.id); pruneGroups(); saveGroups().catch(() => {}); updatePlayer(); renderRecs();
+    toast(`Removed from “${pg.name}”.`, { action: 'Undo', onAction: () => { pg.partIds = before; if (!S.groups.includes(pg)) S.groups.splice(Math.min(idx, S.groups.length), 0, pg); saveGroups().catch(() => {}); updatePlayer(); renderRecs(); } });
+  } }));
   $('#pHasAudio').hidden = !curBlob;
   $('#pNoAudio').hidden = !!curBlob || S.audioIds.has(r.id);
   $('#pShareAudio').disabled = !curBlob;
@@ -786,15 +849,15 @@ function shortDate(t) {
 }
 function recFilterCount() { return (S.recFrom || S.recTo ? 1 : 0) + (S.recLen !== 'any' ? 1 : 0) + (S.recStar ? 1 : 0) + S.recTags.size; }
 function clearRecFilters() { S.recTags.clear(); S.recStar = false; S.recFrom = ''; S.recTo = ''; S.recLen = 'any'; S.recLimit = 100; }
-function recMatches(r) {
-  if (S.recStar && !r.star) return false;
+function recMatches(r, g) {   /* g: the group the recording is in, whose name and star also count */
+  if (S.recStar && !r.star && !(g && g.star)) return false;
   for (const t of S.recTags) if (!r.tags.includes(t)) return false;
   if (S.recFrom && r.created < dayStart(S.recFrom)) return false;
   if (S.recTo && r.created >= dayStart(S.recTo) + 864e5) return false;
   if (S.recLen !== 'any') { const L = REC_LENS.find((x) => x[0] === S.recLen); if (L && !(r.duration >= L[2] && r.duration < L[3])) return false; }
   const q = S.recQ.trim().toLowerCase();
   if (!q) return true;
-  const hay = [r.title, r.tags.join(' '), r.notes, r.raag, r.taal].join(' ').toLowerCase();
+  const hay = [r.title, r.tags.join(' '), r.notes, r.raag, r.taal, g ? g.name : ''].join(' ').toLowerCase();
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 function recSortFn() {
@@ -808,7 +871,7 @@ function recSortFn() {
 /* raag pills first (coloured), then the other tags; max = 0 shows them all */
 function recPills(r, max) {
   const out = [], seen = new Set();
-  for (const n of [r.raag, ...r.tags.filter((t) => S.raagTags.includes(t))]) {
+  for (const n of [r.raag, ...(r.raags || []), ...r.tags.filter((t) => S.raagTags.includes(t))]) {
     if (!n) continue;
     const k = raagKey(n) || n.toLowerCase();
     if (seen.has(k)) continue;
@@ -819,69 +882,254 @@ function recPills(r, max) {
   if (max && out.length > max) { const extra = out.length - max; out.length = max; out.push(el('span', { class: 'tag', text: '+' + extra })); }
   return out;
 }
+function recRow(r, g, selecting) {
+  const has = S.audioIds.has(r.id), roomy = S.settings.density === 'roomy';
+  const on = !!S.cur && S.cur.id === r.id && !!curBlob && !audio.paused;
+  const line = el('div', { class: 'rline' },
+    el('span', { class: 'rtags' },
+      !has ? el('span', { class: 'tag warn', text: 'Not linked' }) : null,
+      selecting && g ? el('span', { class: 'tag warn', text: 'in ' + g.name }) : null,
+      recPills(r, roomy ? 0 : 3)),
+    r.notes && !roomy ? el('span', { class: 'nmark', html: ICON.note, role: 'img', 'aria-label': 'Has notes' }) : null,
+    el('span', { class: 'rdate', text: shortDate(r.created) }));
+  if (selecting) {
+    const picked = S.sel.has(r.id);
+    return el('button', { class: 'rrow sel' + (picked ? ' on' : ''), 'aria-pressed': picked ? 'true' : 'false',
+      onclick: () => { picked ? S.sel.delete(r.id) : S.sel.add(r.id); renderRecs(); } },
+      el('span', { class: 'rleft' }, el('span', { class: 'round sm chk' + (picked ? ' fill' : ''), html: picked ? ICON.check : '' }), el('span', { class: 'rdur', text: fmt(r.duration) })),
+      el('span', { class: 'rbody' }, el('h3', { text: r.title }), line));
+  }
+  return el('div', { class: 'rrow' + (on ? ' playing' : '') },
+    has ? el('button', { class: 'rleft', 'aria-label': (on ? 'Pause ' : 'Play ') + r.title, onclick: safe(() => quickPlay(r.id)) },
+            el('span', { class: 'round fill sm', html: on ? ICON.pause : ICON.play }), el('span', { class: 'rdur', text: fmt(r.duration) }))
+        : el('div', { class: 'rleft' }, el('span', { class: 'round sm', style: 'border:1px dashed var(--line)' }), el('span', { class: 'rdur', text: fmt(r.duration) })),
+    el('button', { class: 'tap rbody', onclick: safe(() => openPlayer(r.id, S.settings.autoplay)) },
+      el('h3', { text: r.title }), line,
+      roomy && r.notes ? el('div', { class: 'muted rnote', text: r.notes }) : null),
+    starBtn(r.star, r.title, () => { r.star = !r.star; saveRec(r).catch((e) => toast(errMsg(e))); renderRecs(); }),
+    has && r.pos > 5 && r.duration > 0 ? el('div', { class: 'rprog', style: `width:${Math.min(100, r.pos / r.duration * 100).toFixed(1)}%` }) : null);
+}
+function groupCard(it) {
+  const g = it.g, parts = it.parts, open = S.openGroup === g.id;
+  const curIn = !!S.cur && !!curBlob && g.partIds.includes(S.cur.id), playing = curIn && !audio.paused;
+  const anyAudio = parts.some((x) => S.audioIds.has(x.id));
+  const pseudo = { raag: '', raags: parts.map((x) => x.raag).filter(Boolean), tags: [...new Set(parts.flatMap((x) => x.tags))] };
+  const n = parts.length;
+  return el('div', { class: 'gcard' + (open ? ' open' : '') },
+    el('div', { class: 'rrow' + (playing ? ' playing' : '') },
+      anyAudio ? el('button', { class: 'rleft', 'aria-label': (playing ? 'Pause ' : 'Play all parts of ') + g.name, onclick: safe(() => playGroup(g)) },
+                   el('span', { class: 'round fill sm', html: playing ? ICON.pause : ICON.play }), el('span', { class: 'rdur', text: fmt(it.duration) }))
+               : el('div', { class: 'rleft' }, el('span', { class: 'round sm', style: 'border:1px dashed var(--line)' }), el('span', { class: 'rdur', text: fmt(it.duration) })),
+      el('button', { class: 'tap rbody', 'aria-expanded': open ? 'true' : 'false', onclick: () => { S.openGroup = open ? null : g.id; renderRecs(); } },
+        el('h3', { text: g.name }),
+        el('div', { class: 'rline' },
+          el('span', { class: 'rtags' }, el('span', { class: 'tag', style: 'font-weight:600;color:var(--text)', text: `${n} part${n === 1 ? '' : 's'} ${open ? '▴' : '▾'}` }), recPills(pseudo, 2)),
+          el('span', { class: 'rdate', text: shortDate(it.created) }))),
+      starBtn(g.star, g.name, () => { g.star = !g.star; saveGroups().catch((e) => toast(errMsg(e))); renderRecs(); })),
+    open ? el('div', { class: 'gparts', 'data-gid': g.id }, parts.map((x) => {
+      const has = S.audioIds.has(x.id), cur = !!S.cur && S.cur.id === x.id && !!curBlob, on = cur && !audio.paused;
+      return el('div', { class: 'prow' + (cur ? ' playing' : ''), 'data-id': x.id },
+        n > 1 ? el('div', { class: 'handle', 'aria-hidden': 'true', html: ICON.grip }) : null,
+        has ? el('button', { class: 'pplay', 'aria-label': (on ? 'Pause ' : 'Play ') + x.title, onclick: safe(() => quickPlay(x.id)) }, el('span', { class: 'round fill xs', html: on ? ICON.pause : ICON.play }))
+            : el('span', { class: 'pplay' }, el('span', { class: 'round xs', style: 'border:1px dashed var(--line)' })),
+        el('button', { class: 'tap pbody', onclick: safe(() => openPlayer(x.id, S.settings.autoplay)) },
+          el('span', { class: 'pt', text: partTitle(x, g) }),
+          !has ? el('span', { class: 'tag warn', text: 'Not linked' }) : null,
+          x.notes ? el('span', { class: 'nmark', html: ICON.note, role: 'img', 'aria-label': 'Has notes' }) : null,
+          el('span', { class: 'rdur', style: 'font-size:12px', text: fmt(x.duration) })));
+    })) : null,
+    open ? el('div', { class: 'gfoot' },
+      el('span', { class: 'muted', text: n > 1 ? 'The play button above plays every part in order.' : '' }),
+      el('button', { class: 'btn small', text: 'Group options', onclick: () => openGroupMenu(g) })) : null);
+}
 function renderRecs() {
-  const recs = liveRecs();
+  if (S.dragging) return;
+  const recs = liveRecs(), selecting = !!S.sel;
   const counts = new Map();
   for (const r of recs) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
   for (const t of [...S.recTags]) if (!counts.has(t)) S.recTags.delete(t);
   const tags = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
-  const nStar = recs.filter((r) => r.star).length;
+  const nStar = recs.filter((r) => r.star).length + S.groups.filter((g) => g.star).length;
   if (!nStar) S.recStar = false;
   const nf = recFilterCount();
-  setKids($('#recChips'),
-    el('button', { class: 'chip' + (nf ? ' on' : ''), 'aria-label': 'Sort and filter' + (nf ? `, ${nf} filters on` : ''), onclick: openRecFilter },
-      el('span', { html: ICON.filter, style: 'display:inline-flex' }), 'Filter', nf ? el('span', { class: 'n', text: nf }) : null),
-    nStar ? el('button', { class: 'chip' + (S.recStar ? ' on' : ''), 'aria-pressed': S.recStar ? 'true' : 'false',
-      onclick: () => { S.recStar = !S.recStar; S.recLimit = 100; renderRecs(); } }, '★ Starred', el('span', { class: 'n', text: nStar })) : null,
-    tags.map((t) => el('button', {
-      class: 'chip' + (S.recTags.has(t) ? ' on' : ''), 'aria-pressed': S.recTags.has(t) ? 'true' : 'false',
-      onclick: () => { S.recTags.has(t) ? S.recTags.delete(t) : S.recTags.add(t); S.recLimit = 100; renderRecs(); }
-    }, t, el('span', { class: 'n', text: counts.get(t) }))));
-  $('#recChips').hidden = !recs.length;
+  const inGroup = new Map();
+  for (const g of S.groups) for (const id of g.partIds) inGroup.set(id, g);
 
-  const shown = recs.filter(recMatches).sort(recSortFn());
+  /* one item per ungrouped recording and one per group; while selecting, every recording is listed on its own */
+  let items, total;
+  const asItem = (r) => ({ r, star: r.star, created: r.created, title: r.title, duration: r.duration });
+  if (selecting) {
+    if (S.selFor && !S.groups.some((g) => g.id === S.selFor)) S.selFor = null;
+    items = recs.filter((r) => recMatches(r, inGroup.get(r.id))).map(asItem); total = recs.length;
+    for (const id of [...S.sel]) if (!recs.some((r) => r.id === id)) S.sel.delete(id);
+  } else {
+    const groups = S.groups.map((g) => ({ g, parts: partsOf(g) })).filter((x) => x.parts.length);
+    const loose = recs.filter((r) => !inGroup.has(r.id));
+    total = loose.length + groups.length;
+    items = loose.filter((r) => recMatches(r)).map(asItem);
+    for (const { g, parts } of groups) {
+      if (!parts.some((x) => recMatches(x, g))) continue;
+      items.push({ g, parts, star: !!g.star, created: Math.max(...parts.map((x) => x.created)), title: g.name, duration: parts.reduce((s, x) => s + x.duration, 0) });
+    }
+  }
+  items.sort(recSortFn());
+
+  if (selecting) {
+    const target = S.selFor && S.groups.find((g) => g.id === S.selFor);
+    setKids($('#recChips'),
+      el('button', { class: 'chip on', text: '✕ Done', onclick: exitSelect }),
+      el('button', { class: 'chip', text: `Select all ${items.length}`, onclick: () => { for (const it of items) S.sel.add(it.r.id); renderRecs(); } }),
+      S.sel.size ? el('button', { class: 'chip', text: 'Clear', onclick: () => { S.sel.clear(); renderRecs(); } }) : null,
+      el('span', { class: 'chip ghost', style: 'border:0', text: target ? `Adding to “${target.name}”` : 'Tap recordings to select' }));
+  } else {
+    setKids($('#recChips'),
+      el('button', { class: 'chip' + (nf ? ' on' : ''), 'aria-label': 'Sort and filter' + (nf ? `, ${nf} filters on` : ''), onclick: openRecFilter },
+        el('span', { html: ICON.filter, style: 'display:inline-flex' }), 'Filter', nf ? el('span', { class: 'n', text: nf }) : null),
+      recs.length > 1 ? el('button', { class: 'chip', text: 'Select', 'aria-label': 'Select several recordings', onclick: () => { S.sel = new Set(); S.selFor = null; renderRecs(); } }) : null,
+      nStar ? el('button', { class: 'chip' + (S.recStar ? ' on' : ''), 'aria-pressed': S.recStar ? 'true' : 'false',
+        onclick: () => { S.recStar = !S.recStar; S.recLimit = 100; renderRecs(); } }, '★ Starred', el('span', { class: 'n', text: nStar })) : null,
+      tags.map((t) => el('button', {
+        class: 'chip' + (S.recTags.has(t) ? ' on' : ''), 'aria-pressed': S.recTags.has(t) ? 'true' : 'false',
+        onclick: () => { S.recTags.has(t) ? S.recTags.delete(t) : S.recTags.add(t); S.recLimit = 100; renderRecs(); }
+      }, t, el('span', { class: 'n', text: counts.get(t) }))));
+  }
+  $('#recChips').hidden = !recs.length;
+  syncSelBar();
+
   const filtered = nf || S.recQ.trim();
   $('#recCount').hidden = !filtered;
   setKids($('#recCount'),
-    el('span', { text: `${shown.length} of ${recs.length} recordings` }),
+    el('span', { text: `${items.length} of ${total} ${selecting ? 'recordings' : 'items'}` }),
     el('button', { class: 'btn small', text: 'Clear', 'aria-label': 'Clear search and filters', onclick: () => { clearRecFilters(); S.recQ = ''; $('#recQ').value = ''; renderRecs(); } }));
   const roomy = S.settings.density === 'roomy', box = $('#recList');
   box.className = 'list rlist' + (roomy ? ' roomy' : '');
-  if (!shown.length) {
+  if (!items.length) {
     box.replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1',
       text: recs.length ? 'No recordings match this search or filter.' : 'No recordings yet. Tap “+ Add” to import a voice memo or record a clip.' }));
     return;
   }
   const dated = S.recSort === 'new' || S.recSort === 'old', kids = [];
   let lastKey = null;
-  for (const r of shown.slice(0, S.recLimit)) {
-    const d = new Date(r.created);
-    const key = r.star ? '★' : dated ? d.getFullYear() + '-' + d.getMonth() : lastKey === '★' ? 'rest' : lastKey;
+  for (const it of items.slice(0, S.recLimit)) {
+    const d = new Date(it.created);
+    const key = it.star ? '★' : dated ? d.getFullYear() + '-' + d.getMonth() : lastKey === '★' ? 'rest' : lastKey;
     if (key !== lastKey) {
       lastKey = key;
       kids.push(el('div', { class: 'mhead', text: key === '★' ? '★ Starred' : key === 'rest' ? 'Others' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }));
     }
-    const has = S.audioIds.has(r.id);
-    const on = !!S.cur && S.cur.id === r.id && !!curBlob && !audio.paused;
-    kids.push(el('div', { class: 'rrow' + (on ? ' playing' : '') },
-      has ? el('button', { class: 'rleft', 'aria-label': (on ? 'Pause ' : 'Play ') + r.title, onclick: safe(() => quickPlay(r.id)) },
-              el('span', { class: 'round fill sm', html: on ? ICON.pause : ICON.play }), el('span', { class: 'rdur', text: fmt(r.duration) }))
-          : el('div', { class: 'rleft' }, el('span', { class: 'round sm', style: 'border:1px dashed var(--line)' }), el('span', { class: 'rdur', text: fmt(r.duration) })),
-      el('button', { class: 'tap rbody', onclick: safe(() => openPlayer(r.id, S.settings.autoplay)) },
-        el('h3', { text: r.title }),
-        el('div', { class: 'rline' },
-          el('span', { class: 'rtags' },
-            !has ? el('span', { class: 'tag warn', text: 'Not linked' }) : null,
-            recPills(r, roomy ? 0 : 3)),
-          r.notes && !roomy ? el('span', { class: 'nmark', html: ICON.note, role: 'img', 'aria-label': 'Has notes' }) : null,
-          el('span', { class: 'rdate', text: shortDate(r.created) })),
-        roomy && r.notes ? el('div', { class: 'muted rnote', text: r.notes }) : null),
-      starBtn(r.star, r.title, () => { r.star = !r.star; saveRec(r).catch((e) => toast(errMsg(e))); renderRecs(); }),
-      has && r.pos > 5 && r.duration > 0 ? el('div', { class: 'rprog', style: `width:${Math.min(100, r.pos / r.duration * 100).toFixed(1)}%` }) : null));
+    kids.push(it.g ? groupCard(it) : recRow(it.r, inGroup.get(it.r.id), selecting));
   }
-  const left = shown.length - Math.min(shown.length, S.recLimit);
-  setKids(box, kids, left > 0 ? el('button', { class: 'btn block more', style: 'margin-top:12px', text: `Show ${Math.min(100, left)} more (${left} not shown)`,
-    onclick: () => { S.recLimit += 100; renderRecs(); } }) : null);
+  const left = items.length - Math.min(items.length, S.recLimit);
+  setKids(box, kids,
+    left > 0 ? el('button', { class: 'btn block more', style: 'margin-top:12px', text: `Show ${Math.min(100, left)} more (${left} not shown)`, onclick: () => { S.recLimit += 100; renderRecs(); } }) : null,
+    selecting ? el('div', { style: 'height:70px;grid-column:1/-1' }) : null);
+}
+
+/* ───────── Selecting several recordings: group, tag, delete ───────── */
+function exitSelect() { S.sel = null; S.selFor = null; renderRecs(); }
+function syncSelBar() {
+  const on = !!S.sel && S.tab === 'recs';
+  $('#selBar').hidden = !on;
+  if (!on) return;
+  const n = S.sel.size, ids = [...S.sel], target = S.selFor && S.groups.find((g) => g.id === S.selFor);
+  $('#selN').textContent = `${n} selected`;
+  setKids($('#selBtns'), target
+    ? el('button', { class: 'btn primary small', disabled: !n, text: 'Add to group', onclick: () => { addToGroup(target, ids); toast(`Added ${n} to “${target.name}”.`); S.openGroup = target.id; exitSelect(); } })
+    : [el('button', { class: 'btn primary small', disabled: !n, text: 'Group', onclick: () => openGroupName(null, ids) }),
+       el('button', { class: 'btn small', disabled: !n, text: 'Tag', onclick: () => openBulkTag(ids) }),
+       el('button', { class: 'btn small danger', disabled: !n, text: 'Delete', onclick: () => confirmBulkDelete(ids, null) })]);
+}
+/* the words the chosen titles start with, e.g. "Kauna Gata" */
+function suggestName(titles) {
+  if (!titles.length) return '';
+  let p = titles[0];
+  for (const t of titles) { let i = 0; while (i < p.length && i < t.length && p[i].toLowerCase() === t[i].toLowerCase()) i++; p = p.slice(0, i); }
+  const wordCh = /[\p{L}\p{N}]/u;
+  if (wordCh.test(p.slice(-1)) && titles.some((t) => t.length > p.length && wordCh.test(t[p.length]))) p = p.replace(/[\p{L}\p{N}]+$/u, '');
+  p = p.replace(/[\s\-–—:·_.,(|/]+$/u, '').trim();
+  return p.length >= 3 ? p : '';
+}
+function addToGroup(g, ids) {
+  for (const o of S.groups) if (o !== g) o.partIds = o.partIds.filter((id) => !ids.includes(id));
+  const fresh = ids.filter((id) => !g.partIds.includes(id)).map((id) => S.recs.find((r) => r.id === id)).filter(Boolean).sort((a, b) => natural(a.title, b.title));
+  g.partIds.push(...fresh.map((r) => r.id));
+  pruneGroups(); saveGroups().catch((e) => toast(errMsg(e)));
+}
+function openGroupName(g, ids) {
+  const recs = g ? [] : ids.map((id) => S.recs.find((r) => r.id === id)).filter(Boolean);
+  const moving = recs.filter((r) => groupOfRec(r.id)).length;
+  const input = el('input', { type: 'text', value: g ? g.name : suggestName(recs.map((r) => r.title)), placeholder: 'Group name', autocomplete: 'off', enterKeyHint: 'done' });
+  const save = () => {
+    const v = input.value.trim().replace(/\s+/g, ' ');
+    if (!v) { toast('Give the group a name.'); input.focus(); return; }
+    closeSheet(true);
+    if (g) { g.name = v; saveGroups().catch((e) => toast(errMsg(e))); renderRecs(); updatePlayer(); return; }
+    const ng = { id: uid(), name: v, partIds: [], star: false, created: Date.now(), lastPart: null };
+    S.groups.push(ng); addToGroup(ng, ids);
+    S.openGroup = ng.id; exitSelect();
+    toast(`Grouped ${recs.length} recording${recs.length === 1 ? '' : 's'} as “${v}”.`);
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  openSheet(g ? 'Rename group' : `Group ${recs.length} recording${recs.length === 1 ? '' : 's'}`, el('div', {},
+    el('label', { class: 'f', text: 'Group name' }), input,
+    g ? null : el('p', { class: 'hint', text: 'Parts are put in title order (1, 2, 3…). You can drag them afterwards. Nothing is changed in the recordings themselves.'
+      + (moving ? ` ${moving} of these ${moving === 1 ? 'is' : 'are'} already in a group and will move to this one.` : '') }),
+    el('div', { style: 'margin-top:16px' }, el('button', { class: 'btn primary block', text: g ? 'Save' : 'Create group', onclick: save }))));
+  setTimeout(() => input.focus(), 50);
+}
+function openBulkTag(ids) {
+  const picked = new Set(), n = ids.length;
+  openSheet(`Add tags to ${n} recording${n === 1 ? '' : 's'}`, el('div', {},
+    el('label', { class: 'f', text: 'Tags to add' }), tagPicker(picked),
+    el('p', { class: 'hint', text: 'Tags the recordings already have are kept.' }),
+    el('div', { style: 'margin-top:16px' }, el('button', { class: 'btn primary block', text: 'Add tags', onclick: () => {
+      if (!picked.size) { toast('Choose at least one tag.'); return; }
+      for (const id of ids) { const r = S.recs.find((x) => x.id === id); if (!r) continue; r.tags = [...new Set([...r.tags, ...picked])]; saveRec(r).catch(() => {}); }
+      closeSheet(true); renderAll(); toast(`Tagged ${n} recording${n === 1 ? '' : 's'}.`);
+    } }))));
+}
+function confirmBulkDelete(ids, g) {
+  const n = ids.length;
+  openSheet(g ? 'Delete this group?' : `Delete ${n} recording${n === 1 ? '' : 's'}?`, el('div', {},
+    el('p', { style: 'margin:6px 0 16px', text: g ? `“${g.name}” and its ${n} recording${n === 1 ? '' : 's'} will be deleted from the app, audio included.`
+      : `They will be deleted from the app, audio included. Files in your iCloud folder are not touched.` }),
+    el('button', { class: 'btn block danger', text: g ? 'Delete group and recordings' : 'Delete', onclick: () => {
+      closeSheet(true);
+      const hit = ids.map((id) => S.recs.find((r) => r.id === id)).filter(Boolean);
+      if (S.cur && ids.includes(S.cur.id)) stopPlayer();
+      for (const r of hit) { r.deleted = true; saveRec(r).catch(() => {}); }
+      if (S.sel) exitSelect(); else renderRecs();
+      renderSettings();
+      toast(`Deleted ${hit.length} recording${hit.length === 1 ? '' : 's'}.`, { action: 'Undo',
+        onAction: () => { for (const r of hit) { delete r.deleted; saveRec(r).catch(() => {}); } renderRecs(); renderSettings(); },
+        onExpire: () => { (async () => { for (const r of hit) await purgeRec(r.id); renderRecs(); })().catch(() => {}); } });
+    } }),
+    el('button', { class: 'btn block', style: 'margin-top:10px', text: 'Cancel', onclick: () => closeSheet() })));
+}
+function openGroupMenu(g) {
+  const ids = partsOf(g).map((r) => r.id);
+  const item = (text, fn, cls) => el('button', { class: 'btn block' + (cls || ''), text, onclick: fn });
+  openSheet(g.name, el('div', { style: 'display:grid;gap:10px;margin-top:8px' },
+    item('Rename', () => openGroupName(g)),
+    item('Add recordings', () => { closeSheet(true); S.sel = new Set(); S.selFor = g.id; renderRecs(); window.scrollTo(0, 0); }),
+    item('Add tags to every part', () => openBulkTag(ids)),
+    item('Ungroup', () => {
+      closeSheet(true);
+      const idx = S.groups.indexOf(g);
+      S.groups.splice(idx, 1); if (S.playGroup === g.id) S.playGroup = null;
+      saveGroups().catch(() => {}); renderRecs(); updatePlayer();
+      toast(`Ungrouped “${g.name}”. Its recordings are back in the list.`, { action: 'Undo', onAction: () => { S.groups.splice(Math.min(idx, S.groups.length), 0, g); saveGroups().catch(() => {}); renderRecs(); updatePlayer(); } });
+    }),
+    item('Delete group and its recordings', () => confirmBulkDelete(ids, g), ' danger')));
+}
+async function playGroup(g) {
+  const parts = partsOf(g).filter((x) => S.audioIds.has(x.id));
+  if (!parts.length) return;
+  if (S.cur && curBlob && parts.some((x) => x.id === S.cur.id)) { S.playGroup = g.id; togglePlay(); return; }
+  const start = parts.find((x) => x.id === g.lastPart) || parts[0];
+  g.lastPart = start.id; saveGroups().catch(() => {});
+  await loadRec(start.id, true, true);
+  S.playGroup = g.id; renderRecs();
 }
 function openRecFilter() {
   const body = el('div', {});
@@ -1047,6 +1295,7 @@ async function purgeRec(id) {
   S.recs = S.recs.filter((x) => x.id !== id);
   S.audioIds.delete(id);
   await DB.del('recs', id); await DB.del('audio', id);
+  if (pruneGroups()) await saveGroups();
 }
 
 /* ───────── Add / edit recording ───────── */
@@ -1386,42 +1635,38 @@ async function purgeSong(id) {
   if (touched) await saveLists();
 }
 
-/* Drag to reorder inside one playlist. Fingers use touch events and a mouse uses pointer events.
-   The row being dragged is never moved in the page; its neighbours are moved around it, because some
-   phones drop the touch when the element under the finger is re-inserted. */
-(function enableDrag() {
-  const box = $('#songList'); let drag = null;
+/* Drag to reorder (songs in a playlist, parts in a group). Fingers use touch events and a mouse uses
+   pointer events. The row being dragged is never moved in the page; its neighbours are moved around it,
+   because some phones drop the touch when the element under the finger is re-inserted. */
+function sortable(box, rowSel, onEnd) {
+  let drag = null, cont = null;
+  const rows = () => [...cont.children].filter((c) => c.matches(rowSel));
   const begin = (handle) => {
-    drag = handle.closest('.row');
+    drag = handle.closest(rowSel);
     if (!drag) return false;
+    cont = drag.parentElement; S.dragging = true;
     drag.classList.add('dragging'); document.body.classList.add('noselect');
     try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
     return true;
   };
   const move = (y) => {
     if (!drag) return;
-    const others = [...box.querySelectorAll('.row')].filter((r) => r !== drag);
+    const all = rows(), others = all.filter((r) => r !== drag);
     let idx = others.length;
     for (let i = 0; i < others.length; i++) { const b = others[i].getBoundingClientRect(); if (y < b.top + b.height / 2) { idx = i; break; } }
-    const cur = [...box.querySelectorAll('.row')].indexOf(drag);
-    if (cur !== idx) {
-      others.slice(0, idx).forEach((r) => box.insertBefore(r, drag));
-      others.slice(idx).forEach((r) => box.appendChild(r));
+    if (all.indexOf(drag) !== idx) {
+      others.slice(0, idx).forEach((r) => cont.insertBefore(r, drag));
+      others.slice(idx).forEach((r) => cont.appendChild(r));
     }
     if (y < 120) window.scrollBy(0, -16); else if (y > window.innerHeight - 140) window.scrollBy(0, 16);
   };
   const end = () => {
     if (!drag) return;
-    drag.classList.remove('dragging'); drag = null; document.body.classList.remove('noselect');
-    const l = S.songListId && listById(S.songListId);
-    if (l) {
-      const order = [...box.querySelectorAll('.row')].map((r) => r.dataset.id);
-      l.songIds = [...order, ...l.songIds.filter((id) => !order.includes(id))];
-      saveLists().catch((e) => toast(errMsg(e)));
-    }
-    renderSongs();
+    drag.classList.remove('dragging'); document.body.classList.remove('noselect');
+    const c = cont, order = rows().map((r) => r.dataset.id);
+    drag = null; cont = null; S.dragging = false;
+    onEnd(c, order);
   };
-  /* fingers */
   const tMove = (e) => { if (!drag) return; e.preventDefault(); move(e.touches[0].clientY); };
   const tEnd = () => { document.removeEventListener('touchmove', tMove); document.removeEventListener('touchend', tEnd); document.removeEventListener('touchcancel', tEnd); end(); };
   box.addEventListener('touchstart', (e) => {
@@ -1432,7 +1677,6 @@ async function purgeSong(id) {
     document.addEventListener('touchmove', tMove, { passive: false });
     document.addEventListener('touchend', tEnd); document.addEventListener('touchcancel', tEnd);
   }, { passive: false });
-  /* mouse or pen */
   const pMove = (e) => { e.preventDefault(); move(e.clientY); };
   const pEnd = () => { window.removeEventListener('pointermove', pMove); window.removeEventListener('pointerup', pEnd); window.removeEventListener('pointercancel', pEnd); end(); };
   box.addEventListener('pointerdown', (e) => {
@@ -1443,7 +1687,17 @@ async function purgeSong(id) {
     window.addEventListener('pointermove', pMove); window.addEventListener('pointerup', pEnd); window.addEventListener('pointercancel', pEnd);
   });
   box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.handle')) e.preventDefault(); });
-})();
+}
+sortable($('#songList'), '.row', (cont, order) => {
+  const l = S.songListId && listById(S.songListId);
+  if (l) { l.songIds = [...order, ...l.songIds.filter((id) => !order.includes(id))]; saveLists().catch((e) => toast(errMsg(e))); }
+  renderSongs();
+});
+sortable($('#recList'), '.prow', (cont, order) => {
+  const g = S.groups.find((x) => x.id === cont.dataset.gid);
+  if (g) { g.partIds = [...order, ...g.partIds.filter((id) => !order.includes(id))]; saveGroups().catch((e) => toast(errMsg(e))); }
+  renderRecs();
+});
 
 function openListName(list) {
   const input = el('input', { type: 'text', value: list ? list.name : '', placeholder: 'List name, e.g. Navratri programme', autocomplete: 'off', enterKeyHint: 'done' });
@@ -1606,7 +1860,7 @@ function fromB64(b64) {
 /* A fingerprint of everything a backup holds (listening positions left out), to tell whether the
    library has changed since the last backup. */
 function backupSig() {
-  const data = JSON.stringify([liveRecs().map((r) => { const x = normRec(r); delete x.pos; return x; }), liveSongs().map(normSong), S.lists, allTags(), S.raagTags]);
+  const data = JSON.stringify([liveRecs().map((r) => { const x = normRec(r); delete x.pos; return x; }), liveSongs().map(normSong), S.lists, allTags(), S.raagTags, S.groups.map((g) => [g.name, g.partIds, g.star])]);
   let x = 2166136261;
   for (let i = 0; i < data.length; i++) x = Math.imul(x ^ data.charCodeAt(i), 16777619);
   return (x >>> 0).toString(36) + ':' + data.length;
@@ -1636,7 +1890,7 @@ async function buildBackup() {
   const sig = backupSig();
   const data = { app: 'Swar', format: 1, exportedAt: new Date().toISOString(),
     recs: liveRecs().map((r) => normRec(r)), songs: liveSongs().map((s) => normSong(s)),
-    lists: S.lists, tags: allTags(), raagTags: S.raagTags, raagHues: S.raagHues, embedded: {} };
+    lists: S.lists, tags: allTags(), raagTags: S.raagTags, raagHues: S.raagHues, groups: S.groups, embedded: {} };
   let total = 0; const skipped = [];
   for (const r of data.recs) {
     if (r.source !== 'mic') continue;
@@ -1679,6 +1933,8 @@ async function applyBackup(d) {
   const hues = {};
   if (d.raagHues && typeof d.raagHues === 'object') for (const [k, v] of Object.entries(d.raagHues)) if (Number.isFinite(Number(v))) hues[str(k)] = Number(v) % 360;
   await DB.put('meta', 'raagHues', hues);
+  await DB.put('meta', 'groups', Array.isArray(d.groups) ? d.groups : []);
+  S.sel = null; S.selFor = null; S.openGroup = null; S.playGroup = null;
   await DB.put('meta', 'seeded', true);
   for (const k of await DB.keys('audio')) if (!ids.has(k)) await DB.del('audio', k);
   for (const [id, a] of Object.entries(d.embedded || {})) {
@@ -1925,6 +2181,7 @@ function deleteTag(tag) {
 /* ───────── Tabs & shell ───────── */
 function setTab(t) {
   if (t === 'songs' && S.tab === 'songs' && S.songView !== 'home') { goLists(); return; }
+  if (t !== 'recs' && S.sel) { S.sel = null; S.selFor = null; renderRecs(); }
   S.tab = t;
   for (const b of document.querySelectorAll('nav.tabs button')) b.classList.toggle('on', b.dataset.tab === t);
   $('#vRecs').hidden = t !== 'recs'; $('#vSongs').hidden = t !== 'songs'; $('#vSettings').hidden = t !== 'settings';
